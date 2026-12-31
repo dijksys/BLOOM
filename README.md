@@ -57,7 +57,7 @@ reproducción en segundo plano.
 | **Música** | Biblioteca completa ordenada por título y artista, lista perezosa (`ListView.builder`), portada, título, artista, reproducción desde la selección y actualización de la biblioteca. |
 | **Playlists** | Crear, renombrar, eliminar, añadir/quitar canciones, reproducir en el orden definido, portada compuesta (hasta 4 portadas) y fijar playlists. Máximo **dos** fijadas, garantizado por una transacción en la capa de datos; la tercera se rechaza con un aviso claro y nunca se desfija nada en silencio. |
 | **Buscar** | Búsqueda local de canciones (título, artista, álbum) y playlists con *debounce* de 300 ms, historial persistente en SQLite (sin vacías ni duplicados consecutivos), recuperación, borrado individual y limpieza total. |
-| **Ajustes** | Estado del permiso de audio, reescaneo de la biblioteca, última actualización, canciones indexadas, repetición (desactivada / toda la cola / una canción) y aleatorio conectados al motor real y persistidos, limpieza del historial de búsquedas, logo, nombre y versión instalada. |
+| **Ajustes** | Tres secciones: **Biblioteca musical** (estado del permiso de audio, explorar nuevamente, última actualización y canciones indexadas), **Historial** (cantidad de búsquedas y limpieza del historial) y **Aplicación** (logo, nombre, versión instalada y descripción). La repetición y la reproducción aleatoria se controlan desde el reproductor a pantalla completa. |
 | **Reproductor completo** | Portada (con sustitución neutral de BLOOM si no hay arte real), título, artista, barra de progreso interactiva con tiempos, información técnica verificada y controles: repetir, anterior, reproducir/pausar, siguiente, aleatorio. |
 | **Reproductor compacto** | Píldora de 64 dp encima de la navegación, con portada, título, artista, pausa/play y siguiente; tocarla abre el reproductor completo; se oculta si no hay pista seleccionada. |
 | **Navegación** | Dos píldoras independientes: Inicio / Música / Playlists / Buscar y Ajustes, sin etiquetas de texto, con estado seleccionado discreto (icono negro + punto). |
@@ -221,9 +221,10 @@ docs/                      ARCHITECTURE, DATABASE, AUDIO_PLAYBACK,
   - **No** se solicita `MANAGE_EXTERNAL_STORAGE` ni acceso a todos los archivos.
 - Tema de arranque blanco, también con el sistema en modo oscuro.
 - Icono de launcher: fondo blanco `#FFFFFF` + marca oscura `#111111`
-  (`assets/brand/bloom_logo_foreground.png` como foreground adaptativo al 56 %
-  dentro de la zona segura y `assets/brand/bloom_logo_icon.png` como icono
-  legado), más capa `<monochrome>` para iconos temáticos de Android 13+.
+  (`assets/brand/bloom_logo_foreground.png` como foreground adaptativo al 44 %
+  del lienzo, con margen dentro de la zona segura, y
+  `assets/brand/bloom_logo_icon.png` como icono legado al 44 %), más capa
+  `<monochrome>` a la misma escala para iconos temáticos de Android 13+.
   El manifiesto usa `android:icon="@mipmap/launcher_icon"`; no quedan iconos
   `ic_launcher` de Flutter en `res/`.
 - Notificación multimedia: icono pequeño propio monocromático blanco
@@ -315,8 +316,8 @@ exactas y variantes derivadas:
 | `assets/brand/bloom_logo_original.png` | 1080×1080 RGBA | Copia exacta del original (mismo SHA-256). |
 | `assets/brand/bloom_logo.png` | 1080×1080 RGBA | Marca blanca transparente para superficies oscuras. |
 | `assets/brand/bloom_logo_dark.png` | 1024×1024 RGBA | Marca `#111111` transparente para superficies claras: Ajustes y README en tema claro. |
-| `assets/brand/bloom_logo_foreground.png` | 1024×1024 RGBA | Foreground adaptativo: marca oscura sobre transparente, centrada y dimensionada (56 % del lienzo, dentro de la zona segura). |
-| `assets/brand/bloom_logo_icon.png` | 1024×1024 RGBA | Icono legado: fondo blanco `#FFFFFF` + marca oscura. |
+| `assets/brand/bloom_logo_foreground.png` | 1024×1024 RGBA | Foreground adaptativo: marca oscura sobre transparente, centrada y dimensionada (44 % del lienzo, dentro de la zona segura). |
+| `assets/brand/bloom_logo_icon.png` | 1024×1024 RGBA | Icono legado: fondo blanco `#FFFFFF` + marca oscura al 44 %. |
 | `assets/brand/bloom_notification_icon.png` | 512×512 RGBA | Icono monocromático blanco para notificaciones (sin fondo). |
 | `android/.../drawable*/ic_stat_bloom.png` | 24–96 px (1×–4×) | Icono pequeño real de la notificación (`drawable/ic_stat_bloom`). |
 | `assets/images/cover_placeholder.png` | 600×600 RGBA | Sustitución neutral de portada (marca original en gris `#D4D4D4` sobre `#F5F5F5`). |
@@ -344,11 +345,14 @@ dart run tool/verify_brand_assets.dart     # falla con código != 0 si algo no c
 
 `tool/verify_brand_assets.dart` comprueba integridad SHA-256 del original y de
 sus copias, existencia/dimensiones de todos los PNG, píxeles visibles y
-transparencia del foreground y del icono de notificación, fondo claro de los
-iconos de app, configuración del launcher y manifiesto, ausencia de iconos
-Flutter obsoletos, uso del icono oscuro en Ajustes, configuración de
-`androidNotificationIcon` y recursos referenciados por el README. Estas mismas
-comprobaciones se ejecutan en las pruebas y en el CI. Detalles en
+transparencia del foreground y del icono de notificación, proporción de la
+marca en los iconos de launcher (41–47 % del lienzo en icono legado, foreground
+adaptativo y capa monocromática), fondo claro de los iconos de app,
+configuración del launcher y manifiesto, ausencia de iconos Flutter obsoletos,
+uso del icono oscuro en Ajustes, configuración de `androidNotificationIcon` y
+recursos referenciados por el README. El logo oscuro de Ajustes/README, el
+icono de notificación y la portada de sustitución conservan su escala. Estas
+mismas comprobaciones se ejecutan en las pruebas y en el CI. Detalles en
 [`docs/BRAND.md`](docs/BRAND.md).
 
 ## 11. Pruebas
@@ -359,7 +363,7 @@ flutter analyze --fatal-infos
 flutter test --coverage
 ```
 
-La suite cubre tres niveles (117 pruebas automatizadas):
+La suite cubre tres niveles (120 pruebas automatizadas):
 
 - **Unitarias:** popularidad y límites, umbral de reproducción válida (una vez
   por sesión, canciones cortas, configurable), formatos técnicos sin valores

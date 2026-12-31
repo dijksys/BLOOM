@@ -31,8 +31,8 @@ const int _placeholderSize = 600;
 const int _notificationAssetSize = 512;
 
 const double _standaloneFraction = 0.86;
-const double _foregroundFraction = 0.56;
-const double _iconFraction = 0.58;
+const double _foregroundFraction = 0.44;
+const double _iconFraction = 0.44;
 const double _placeholderFraction = 0.50;
 const double _notificationFraction = 0.84;
 

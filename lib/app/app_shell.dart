@@ -63,82 +63,79 @@ class _AppShellState extends ConsumerState<AppShell> {
             ),
           ),
           if (!keyboardOpen)
-            ColoredBox(
-              color: BloomColors.background,
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (hasTrack) ...[
-                        const MiniPlayer(),
-                        const SizedBox(height: 16),
-                      ],
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _NavPill(
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: _NavItem(
-                                      key: const ValueKey('nav-home'),
-                                      icon: LucideIcons.house,
-                                      label: 'Inicio',
-                                      selected: tab == 0,
-                                      onTap: () => selectTab(0),
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: _NavItem(
-                                      key: const ValueKey('nav-music'),
-                                      icon: LucideIcons.music2,
-                                      label: 'Música',
-                                      selected: tab == 1,
-                                      onTap: () => selectTab(1),
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: _NavItem(
-                                      key: const ValueKey('nav-playlists'),
-                                      icon: LucideIcons.listMusic,
-                                      label: 'Playlists',
-                                      selected: tab == 2,
-                                      onTap: () => selectTab(2),
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: _NavItem(
-                                      key: const ValueKey('nav-search'),
-                                      icon: LucideIcons.search,
-                                      label: 'Buscar',
-                                      selected: tab == 3,
-                                      onTap: () => selectTab(3),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          SizedBox(
-                            width: 64,
-                            child: _NavPill(
-                              child: _NavItem(
-                                key: const ValueKey('nav-settings'),
-                                icon: LucideIcons.settings,
-                                label: 'Ajustes',
-                                selected: tab == 4,
-                                onTap: () => selectTab(4),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (hasTrack) ...[
+                      const MiniPlayer(),
+                      const SizedBox(height: 16),
                     ],
-                  ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _NavPill(
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: _NavItem(
+                                    key: const ValueKey('nav-home'),
+                                    icon: LucideIcons.house,
+                                    label: 'Inicio',
+                                    selected: tab == 0,
+                                    onTap: () => selectTab(0),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: _NavItem(
+                                    key: const ValueKey('nav-music'),
+                                    icon: LucideIcons.music2,
+                                    label: 'Música',
+                                    selected: tab == 1,
+                                    onTap: () => selectTab(1),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: _NavItem(
+                                    key: const ValueKey('nav-playlists'),
+                                    icon: LucideIcons.listMusic,
+                                    label: 'Playlists',
+                                    selected: tab == 2,
+                                    onTap: () => selectTab(2),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: _NavItem(
+                                    key: const ValueKey('nav-search'),
+                                    icon: LucideIcons.search,
+                                    label: 'Buscar',
+                                    selected: tab == 3,
+                                    onTap: () => selectTab(3),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        SizedBox(
+                          width: 64,
+                          child: _NavPill(
+                            child: _NavItem(
+                              key: const ValueKey('nav-settings'),
+                              icon: LucideIcons.settings,
+                              label: 'Ajustes',
+                              selected: tab == 4,
+                              onTap: () => selectTab(4),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ),

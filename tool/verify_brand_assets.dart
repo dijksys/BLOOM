@@ -91,6 +91,12 @@ const Map<String, ({int width, int height})> _whiteTransparentAssets = {
 
 const String _placeholderPath = '$_imagesDir/cover_placeholder.png';
 
+/// Proporción del lado mayor de la marca respecto al lienzo en los iconos de
+/// launcher (legado, foreground adaptativo y capa monocromática).
+const double _launcherMarkFraction = 0.44;
+const double _launcherMinScale = 0.41;
+const double _launcherMaxScale = 0.47;
+
 String sha256FileSync(String path) =>
     sha256.convert(File(path).readAsBytesSync()).toString();
 
@@ -107,7 +113,27 @@ class _ImageStats {
   int lightOpaque = 0;
   int placeholderInk = 0;
 
+  // Caja de la marca (píxeles con alfa y distintos del fondo blanco).
+  int minX = 1 << 30;
+  int minY = 1 << 30;
+  int maxX = -1;
+  int maxY = -1;
+
   double fraction(int count) => count / total;
+
+  bool get hasMark => maxX >= minX && maxY >= minY;
+
+  int get markWidth => hasMark ? maxX - minX + 1 : 0;
+
+  int get markHeight => hasMark ? maxY - minY + 1 : 0;
+
+  /// Lado mayor de la marca dividido entre el lado mayor del lienzo.
+  double get markScale {
+    if (!hasMark) return 0;
+    final side = markWidth > markHeight ? markWidth : markHeight;
+    final canvasSide = width > height ? width : height;
+    return side / canvasSide;
+  }
 }
 
 _ImageStats? _analyze(String path, List<String> errors) {
@@ -144,6 +170,12 @@ _ImageStats? _analyze(String path, List<String> errors) {
           b <= 0xE8) {
         stats.placeholderInk++;
       }
+    }
+    if (a > 8 && (r < 250 || g < 250 || b < 250)) {
+      if (pixel.x < stats.minX) stats.minX = pixel.x;
+      if (pixel.x > stats.maxX) stats.maxX = pixel.x;
+      if (pixel.y < stats.minY) stats.minY = pixel.y;
+      if (pixel.y > stats.maxY) stats.maxY = pixel.y;
     }
     if (a == 255 && r >= 0xF0 && g >= 0xF0 && b >= 0xF0) {
       stats.lightOpaque++;
@@ -241,6 +273,25 @@ void _checkOpaqueLightIcon(
   }
 }
 
+void _checkMarkScale(String root, String rel, List<String> errors) {
+  final stats = _analyze('$root/$rel', errors);
+  if (stats == null) return;
+  if (!stats.hasMark) {
+    errors.add('$rel no tiene una marca visible para medir su proporción');
+    return;
+  }
+  final scale = stats.markScale;
+  if (scale < _launcherMinScale || scale > _launcherMaxScale) {
+    errors.add(
+      '$rel: la marca ocupa ${(scale * 100).toStringAsFixed(1)} % del lienzo '
+      '(${stats.markWidth}x${stats.markHeight}); se esperaba ~'
+      '${(_launcherMarkFraction * 100).round()} % '
+      '(${(_launcherMinScale * 100).round()}–'
+      '${(_launcherMaxScale * 100).round()} %)',
+    );
+  }
+}
+
 List<String> verifyBrandAssets({String root = '.'}) {
   final errors = <String>[];
   String p(String rel) => '$root/$rel';
@@ -312,7 +363,16 @@ List<String> verifyBrandAssets({String root = '.'}) {
   });
   _opaqueLightIconAssets.forEach((rel, expected) {
     _checkOpaqueLightIcon(root, rel, expected, errors);
+    _checkMarkScale(root, rel, errors);
   });
+
+  // 4b. Proporción de la marca en los iconos de launcher: el icono legado,
+  // el foreground adaptativo, su copia de assets y la capa monocromática deben
+  // compartir la misma escala visual (~44 % del lienzo).
+  _checkMarkScale(root, '$_brandDir/bloom_logo_foreground.png', errors);
+  for (final rel in _adaptiveForegroundResources.keys) {
+    _checkMarkScale(root, rel, errors);
+  }
 
   // Portada de sustitución neutral.
   final placeholderStats = _analyze(p(_placeholderPath), errors);

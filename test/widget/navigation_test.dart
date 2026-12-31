@@ -1,5 +1,7 @@
+import 'package:bloom/app/app_theme.dart';
 import 'package:bloom/features/home/presentation/home_page.dart';
 import 'package:bloom/features/music_library/presentation/music_page.dart';
+import 'package:bloom/features/player/domain/playback_state.dart';
 import 'package:bloom/platform/android/audio_library/device_audio_library.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -139,4 +141,65 @@ void main() {
     expect(find.byKey(const ValueKey('mini-play-pause')), findsNothing);
     expect(find.byKey(const ValueKey('nav-home')), findsOneWidget);
   });
+
+  testWidgets(
+    'área exterior transparente y superficies blancas en la navegación inferior',
+    (tester) async {
+      final harness = await pumpBloom(
+        tester,
+        songs: sampleScannedSongs(count: 2),
+      );
+      await harness.playback.playQueue(const [
+        PlaybackTrack(
+          songId: 1,
+          contentUri: 'content://media/1',
+          title: 'Pista',
+          artist: 'Artista',
+          durationMs: 60000,
+        ),
+      ], origin: PlaybackOrigin.music);
+      await tester.pumpAndSettle();
+
+      final navHome = find.byKey(const ValueKey('nav-home'));
+      // El área exterior ya no envuelve las píldoras con un fondo opaco.
+      expect(
+        find.ancestor(of: navHome, matching: find.byType(ColoredBox)),
+        findsNothing,
+      );
+
+      Finder pillOf(Finder inner) =>
+          find.ancestor(of: inner, matching: find.byType(Container)).first;
+
+      final mainPill = pillOf(navHome);
+      final settingsPill = pillOf(find.byKey(const ValueKey('nav-settings')));
+      // En MiniPlayer la clave está en el GestureDetector que envuelve la
+      // píldora; su superficie blanca es el Container interior.
+      final miniPlayer = find
+          .descendant(
+            of: find.byKey(const ValueKey('mini-player')),
+            matching: find.byType(Container),
+          )
+          .first;
+
+      for (final surface in [mainPill, settingsPill, miniPlayer]) {
+        final decoration =
+            tester.widget<Container>(surface).decoration! as BoxDecoration;
+        expect(decoration.color, BloomColors.surface);
+        expect(decoration.borderRadius, BorderRadius.circular(32));
+      }
+
+      final miniRect = tester.getRect(miniPlayer);
+      final mainRect = tester.getRect(mainPill);
+      final settingsRect = tester.getRect(settingsPill);
+      expect(miniRect.height, 64);
+      expect(mainRect.height, 64);
+      expect(settingsRect.height, 64);
+      // 16 dp entre reproductor compacto y píldoras; 14 dp entre píldoras.
+      expect(mainRect.top - miniRect.bottom, closeTo(16, 0.5));
+      expect(settingsRect.left - mainRect.right, closeTo(14, 0.5));
+      expect(find.byKey(const ValueKey('nav-home')), findsOneWidget);
+      expect(find.byKey(const ValueKey('nav-search')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

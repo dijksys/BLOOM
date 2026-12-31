@@ -22,7 +22,7 @@
 | `assets/brand/bloom_logo_original.png` | 1080×1080 RGBA | Transparente | Blanco `#FFFFFF` | Copia exacta de integridad del original. |
 | `assets/brand/bloom_logo.png` | 1080×1080 RGBA | Transparente | Blanco `#FFFFFF` | Logo blanco para superficies oscuras. |
 | `assets/brand/bloom_logo_dark.png` | 1024×1024 RGBA | Transparente | `#111111` | Logo oscuro para superficies claras: Ajustes y README en tema claro. |
-| `assets/brand/bloom_logo_foreground.png` | 1024×1024 RGBA | Transparente | `#111111` | Foreground adaptativo Android (capa `foreground` y `monochrome`). Marca centrada al 56 % del lienzo. |
+| `assets/brand/bloom_logo_foreground.png` | 1024×1024 RGBA | Transparente | `#111111` | Foreground adaptativo Android (capa `foreground` y `monochrome`). Marca centrada al 44 % del lienzo. |
 | `assets/brand/bloom_logo_icon.png` | 1024×1024 RGBA | `#FFFFFF` opaco | `#111111` | Icono legado de la app (`flutter_launcher_icons.image_path`). |
 | `assets/brand/bloom_notification_icon.png` | 512×512 RGBA | Transparente | Blanco `#FFFFFF` | Variante maestra del icono monocromático de notificación. |
 | `android/app/src/main/res/drawable/ic_stat_bloom.png` y `drawable-*dpi/ic_stat_bloom.png` | 96 / 24, 36, 48, 72, 96 px | Transparente | Blanco `#FFFFFF` | Icono pequeño real de la notificación multimedia (`drawable/ic_stat_bloom`). |
@@ -63,9 +63,14 @@ Algoritmo actual, con parámetros separados:
   (`#111111`, `#FFFFFF`, etc.).
 - Posicionamiento centrado; sin deformaciones.
 
-Proporciones usadas: logo oscuro 86 %, foreground adaptativo 56 %, icono
-legado 58 %, notificación 84 %, portada neutral 50 % del lado del lienzo
-(escalando el lado mayor de la caja original 569×650 px).
+Proporciones usadas: logo oscuro 86 %, foreground adaptativo 44 %, icono
+legado 44 %, notificación 84 %, portada neutral 50 % del lado del lienzo
+(escalando el lado mayor de la caja original 569×650 px). El foreground y el
+icono legado comparten el 44 % para que la marca se vea aproximadamente al 70 %
+del área circular segura sin tocar los límites de la máscara; la capa
+monocromática usa el mismo foreground y conserva la misma escala. El logo
+oscuro, el logo blanco original, el icono de notificación y la portada neutral
+no cambiaron de tamaño.
 
 Validaciones del generador:
 
@@ -105,8 +110,9 @@ Resultado:
 - **Fondo adaptativo:** blanco `#FFFFFF` (`values/colors.xml`,
   `ic_launcher_background`).
 - **Foreground adaptativo:** marca `#111111` sobre transparente, centrada y al
-  56 % del lienzo (la zona segura de Android es 66/108 dp; con `inset: 0%` la
-  marca mide ~60,5 dp de alto y queda dentro de la zona segura).
+  44 % del lienzo (la zona segura de Android es 66/108 dp; con `inset: 0%` la
+  marca mide ~47,5 dp de alto, aproximadamente el 70 % del área circular
+  segura).
 - **Monocromático (Android 13+):** `drawable-*/ic_launcher_monochrome.png`
   generado desde el mismo foreground; el launcher lo tiñe según el tema.
 - **Icono legado:** `mipmap-*/launcher_icon.png` (48–192 px según densidad) con
@@ -165,6 +171,14 @@ si falla) y también desde `test/brand/` y el CI. Comprueba:
 5. `bloom_logo_foreground.png` y los `ic_launcher_foreground.png` /
    `ic_launcher_monochrome.png` tienen píxeles visibles (no son transparentes)
    y conservan fondo transparente.
+5b. Proporción de la marca en los iconos de launcher: mide el bounding box de
+   los píxeles visibles y exige que el lado mayor esté entre el 41 % y el 47 %
+   del lienzo (objetivo 44 %) en `bloom_logo_icon.png`, los
+   `mipmap-*/launcher_icon.png`, `bloom_logo_foreground.png`,
+   `drawable-*/ic_launcher_foreground.png` y
+   `drawable-*/ic_launcher_monochrome.png`. Esta comprobación no se aplica al
+   logo oscuro, al logo blanco original, al icono de notificación ni a la
+   portada neutral.
 6. Los recursos de notificación (marca y `ic_stat_bloom`) tienen píxeles
    blancos visibles y fondo transparente.
 7. Los logos oscuros, foreground y notificación conservan transparencia.

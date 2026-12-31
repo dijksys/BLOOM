@@ -8,14 +8,12 @@ import '../../../core/utils/formatters.dart';
 import '../../home/presentation/home_providers.dart';
 import '../../../platform/android/audio_library/device_audio_library.dart';
 import '../../music_library/presentation/library_controller.dart';
-import '../../player/domain/playback_state.dart';
 import '../../player/presentation/playback_actions.dart';
-import '../../player/presentation/player_providers.dart';
 import '../../search/domain/search_repository.dart';
 import '../../search/presentation/search_controller.dart';
 import 'settings_providers.dart';
 
-/// Ajustes mínimos: biblioteca, reproducción, historial y aplicación.
+/// Ajustes mínimos: biblioteca musical, historial y aplicación.
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
@@ -23,15 +21,8 @@ class SettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final library = ref.watch(libraryControllerProvider);
     final overview = ref.watch(homeOverviewProvider).value;
-    final repeatMode = ref.watch(
-      playbackStateProvider.select((state) => state.repeatMode),
-    );
-    final shuffleEnabled = ref.watch(
-      playbackStateProvider.select((state) => state.shuffleEnabled),
-    );
     final historyCount = ref.watch(searchHistoryProvider).value?.length ?? 0;
     final version = ref.watch(packageInfoProvider).value;
-    final controller = ref.read(playbackControllerProvider);
     final libraryController = ref.read(libraryControllerProvider.notifier);
     final historyRepository = ref.read(searchRepositoryProvider);
 
@@ -83,44 +74,6 @@ class SettingsPage extends ConsumerWidget {
         _SettingsRow(
           label: 'Canciones indexadas',
           value: '${overview?.songCount ?? 0}',
-        ),
-        const SizedBox(height: 24),
-        const _SectionTitle('Reproducción'),
-        _SettingsRow(
-          key: const ValueKey('settings-repeat'),
-          label: 'Repetición',
-          value: _repeatLabel(repeatMode),
-          trailing: Icon(
-            repeatMode == PlaybackRepeatMode.one
-                ? LucideIcons.repeat1
-                : LucideIcons.repeat,
-            size: 18,
-            color: repeatMode == PlaybackRepeatMode.off
-                ? BloomColors.textSecondary
-                : BloomColors.textPrimary,
-          ),
-          onTap: controller.cycleRepeat,
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Reproducción aleatoria',
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    color: BloomColors.textPrimary,
-                  ),
-                ),
-              ),
-              Switch(
-                key: const ValueKey('settings-shuffle'),
-                value: shuffleEnabled,
-                onChanged: controller.setShuffle,
-              ),
-            ],
-          ),
         ),
         const SizedBox(height: 24),
         const _SectionTitle('Historial'),
@@ -199,14 +152,6 @@ class SettingsPage extends ConsumerWidget {
       AudioPermissionStatus.permanentlyDenied => 'Bloqueado en ajustes',
       AudioPermissionStatus.denied => 'No concedido',
       null => 'Sin comprobar',
-    };
-  }
-
-  String _repeatLabel(PlaybackRepeatMode mode) {
-    return switch (mode) {
-      PlaybackRepeatMode.off => 'Desactivada',
-      PlaybackRepeatMode.all => 'Toda la cola',
-      PlaybackRepeatMode.one => 'Una canción',
     };
   }
 

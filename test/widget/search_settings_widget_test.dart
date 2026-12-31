@@ -144,7 +144,7 @@ void main() {
   );
 
   testWidgets(
-    'ajustes: permiso, reescaneo, repetición, aleatorio e historial',
+    'ajustes: permiso, reescaneo, historial e información de la aplicación',
     (tester) async {
       final harness = await pumpBloom(
         tester,
@@ -160,42 +160,33 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('nav-settings')));
       await tester.pumpAndSettle();
 
+      // Biblioteca musical: permiso, estado y canciones indexadas.
+      expect(find.text('Biblioteca musical'), findsOneWidget);
       expect(find.text('Concedido'), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
-      expect(find.text('Desactivada'), findsOneWidget);
-      expect(find.textContaining('1 búsqueda'), findsOneWidget);
+      expect(find.text('Canciones indexadas'), findsOneWidget);
+      expect(find.text('Última actualización'), findsOneWidget);
       expect(harness.device.scans, 1);
 
-      // Repetición conectada al reproductor real (simulado).
-      await tester.tap(find.byKey(const ValueKey('settings-repeat')));
-      await tester.pumpAndSettle();
-      expect(harness.playback.state.repeatMode, PlaybackRepeatMode.all);
-      expect(find.text('Toda la cola'), findsOneWidget);
-      // Continúa en otra pantalla: el estado es compartido.
-      await tester.tap(find.byKey(const ValueKey('nav-home')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('nav-settings')));
-      await tester.pumpAndSettle();
-      expect(find.text('Toda la cola'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('settings-repeat')));
-      await tester.pumpAndSettle();
-      expect(harness.playback.state.repeatMode, PlaybackRepeatMode.one);
-      expect(find.text('Una canción'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('settings-repeat')));
-      await tester.pumpAndSettle();
+      // La sección Reproducción ya no existe en Ajustes.
+      expect(find.text('Reproducción'), findsNothing);
+      expect(find.text('Repetición'), findsNothing);
+      expect(find.text('Reproducción aleatoria'), findsNothing);
+      expect(find.byKey(const ValueKey('settings-repeat')), findsNothing);
+      expect(find.byKey(const ValueKey('settings-shuffle')), findsNothing);
+      expect(find.byType(Switch), findsNothing);
+      // Los controles siguen viviendo en el reproductor, no en Ajustes.
       expect(harness.playback.state.repeatMode, PlaybackRepeatMode.off);
-
-      // Aleatorio.
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('settings-shuffle')),
+      expect(harness.playback.state.shuffleEnabled, isFalse);
+      expect(harness.playback.calls, isNot(contains('cycleRepeat')));
+      expect(
+        harness.playback.calls.where((call) => call.startsWith('setShuffle')),
+        isEmpty,
       );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('settings-shuffle')));
-      await tester.pumpAndSettle();
-      expect(harness.playback.state.shuffleEnabled, isTrue);
 
-      // Historial: limpiar no borra canciones ni playlists.
+      // Historial: cantidad y limpieza sin borrar canciones ni playlists.
+      expect(find.text('Historial'), findsOneWidget);
+      expect(find.textContaining('1 búsqueda'), findsOneWidget);
       await tester.ensureVisible(
         find.byKey(const ValueKey('settings-clear-history')),
       );
@@ -219,7 +210,7 @@ void main() {
       expect(harness.device.scans, 2);
       expect(await harness.db.songsDao.countAvailable(), 3);
 
-      // Información de la aplicación al final de la pantalla.
+      // Aplicación: logo, nombre, versión y descripción.
       final settingsScroll = find.byType(Scrollable).first;
       await tester.scrollUntilVisible(
         find.text('BLOOM'),
@@ -227,8 +218,13 @@ void main() {
         scrollable: settingsScroll,
       );
       await tester.pumpAndSettle();
+      expect(find.text('Aplicación'), findsOneWidget);
       expect(find.text('BLOOM'), findsOneWidget);
       expect(find.textContaining('Versión'), findsOneWidget);
+      expect(
+        find.textContaining('Reproductor de música local'),
+        findsOneWidget,
+      );
       expect(find.byType(Image), findsWidgets);
     },
   );

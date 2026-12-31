@@ -19,8 +19,8 @@ Resultado local con Flutter 3.50.4 / Dart 3.14.4:
 - `dart format --output=none --set-exit-if-changed .` → 0 archivos sin formatear.
 - `flutter analyze --fatal-infos` → **No issues found**.
 - `dart run tool/verify_brand_assets.dart` → **Identidad gráfica válida**.
-- `flutter test --coverage` → **117 pruebas, todas correctas** (cobertura de
-  líneas de `lcov.info`: ~56,6 %; incluye código generado y widgets no
+- `flutter test --coverage` → **120 pruebas, todas correctas** (cobertura de
+  líneas de `lcov.info`: ~56,3 %; incluye código generado y widgets no
   ejercitados en pruebas).
 - `flutter build apk --debug` → APK generada correctamente.
 
@@ -89,13 +89,19 @@ estados), en una superficie de 360×800 lógicos (Moto G34).
   permiso bloqueado con apertura de ajustes, concesión + escaneo real (10
   canciones, 8 en Inicio, sin elementos inventados en Más escuchadas),
   navegación entre las cinco secciones, Ver más → Música, reproductor compacto
-  ausente sin pista.
+  ausente sin pista; área exterior de la navegación sin `ColoredBox` propio,
+  píldoras y reproductor compacto con superficie blanca de 64 dp, 16 dp entre
+  compacto y píldoras y 14 dp entre píldoras.
 - **Reproductor**: reproducir desde Música actualiza el compacto (cola, origen,
   pausa y siguiente), cambios externos del motor actualizan la interfaz,
   reproductor completo (título, artista, técnica, tiempos, pausa/play, siguiente/
   anterior, repetición off/all/one, aleatorio, slider con `seek`, volver),
   metadatos reales mostrados (`FLAC · 44.1 kHz · 16-bit`), estado vacío sin
-  pista.
+  pista; composición vertical compacta a 360×800 (técnica centrada con
+  `TextAlign.center`, tiempos a izquierda/derecha, controles con
+  `ValueKey('player-controls')` a ≤ 28 dp de la técnica y sin pegarse al borde
+  inferior, orden de controles y callbacks intactos) y adaptación con scroll a
+  una pantalla baja de 360×500 sin desbordamientos.
 - **Playlists**: flujo completo crear → abrir → añadir (sin duplicar) → reproducir
   en orden → empezar por una canción → quitar → renombrar → eliminar; nombre
   vacío con error; límite de dos fijadas con aviso y sin desfijar en silencio;
@@ -105,10 +111,14 @@ estados), en una superficie de 360×800 lógicos (Moto G34).
   canciones y playlists, reproducción desde resultados, abrir playlist, botón
   de reproducir playlist, limpiar consulta, búsquedas recientes, recuperar sin
   duplicar, eliminar entrada, sin resultados.
-- **Ajustes**: permiso, reescaneo (incrementa escaneos), repetición y
-  aleatorio conectados al controlador compartido y persistentes entre
-  pantallas, limpiar historial con confirmación sin borrar canciones, logo,
-  versión y permiso denegado que permite solicitar acceso.
+- **Ajustes**: permiso de audio, cantidad de canciones, reescaneo (incrementa
+  escaneos), cantidad y limpieza del historial con confirmación sin borrar
+  canciones, logo, nombre, versión y descripción; ausencia de la sección
+  **Reproducción** (`Repetición`, `Reproducción aleatoria`, claves
+  `settings-repeat` y `settings-shuffle`, ningún `Switch`), sin invocar
+  repetición/aleatorio desde Ajustes; permiso denegado que permite solicitar
+  acceso. La repetición y el aleatorio se siguen probando en el reproductor
+  completo.
 - **Teclado**: con `viewInsets` simulando teclado se oculta la barra inferior,
   no hay desbordamientos y al cerrarlo vuelve la navegación.
 
@@ -117,6 +127,8 @@ estados), en una superficie de 360×800 lógicos (Moto G34).
 - `brand_assets_test.dart` ejecuta `verifyBrandAssets()` sobre el repositorio:
   original intacto por SHA-256, copias exactas, existencia y dimensiones de
   todos los PNG, píxeles visibles y transparencia de foreground/notificación,
+  proporción de la marca en iconos de launcher (lado mayor entre 41 % y 47 %
+  del lienzo en icono legado, foreground adaptativo y capa monocromática),
   iconos de app con fondo claro, configuración de `flutter_launcher_icons`,
   XML del launcher con foreground y monochrome, manifiesto con
   `@mipmap/launcher_icon`, ausencia de `mipmap-*/ic_launcher.png` de Flutter,
@@ -323,3 +335,41 @@ publicación del APK como artefacto temporal, con `permissions: contents: read`.
 - YAML validado localmente con un parser.
 - **No ejecutado en GitHub Actions**: el repositorio local no tiene remoto
   configurado, por lo que no hay ninguna ejecución real que reportar.
+
+### 3.8 Verificación física de la segunda iteración visual
+
+Realizada sobre el Moto G34 5G (Android 15 / API 35) con `adb install -r` sin
+`pm clear` ni desinstalación; se conservaron los datos existentes (17
+canciones, 3 playlists, historial y preferencias).
+
+- **Ajustes:** la pantalla muestra únicamente tres secciones: **Biblioteca
+  musical** (Permiso de audio: Concedido; Explorar nuevamente; Última
+  actualización; Canciones indexadas: 17), **Historial** (Limpiar historial de
+  búsquedas) y **Aplicación** (logo oscuro, BLOOM, Versión 1.0.0 (1) y
+  descripción). No aparece la sección Reproducción ni controles de repetición
+  o aleatorio; el espaciado entre secciones es de 24 dp y todo cabe sin
+  elementos duplicados.
+- **Navegación:** el reproductor compacto y las dos píldoras conservan su
+  superficie blanca, bordes redondeados, borde tenue y sombra; el contenedor
+  exterior ya no pinta fondo propio (comprobado en el árbol de widgets).
+- **Reproductor completo:** portada, título, artista, barra de progreso,
+  tiempos a izquierda/derecha, información técnica centrada
+  (`FLAC · 44.1 kHz · 16-bit`, `Opus · 19 kbps`) y controles inmediatamente
+  debajo (sin `Spacer` ni hueco hasta el borde inferior). En el dispositivo se
+  comprobaron play/pausa (`PLAYING`/`PAUSED`), siguiente (cambia de pista),
+  anterior (vuelve a la pista previa), repetición (all → one → off → all,
+  persistido en `app_preferences`) y aleatorio (true → false → true, persistido).
+  La adaptación con scroll a alturas reducidas (360×500) se verificó mediante
+  prueba de widgets.
+- **Icono de aplicación:** en el launcher y en Recientes el icono adaptativo
+  muestra fondo blanco con la marca oscura centrada, más pequeña que en la
+  iteración anterior (44 % del lienzo), con márgenes amplios dentro de la
+  máscara circular y sin recortes ni símbolo de Flutter.
+- **Icono temático (monochrome):** la capa se genera y valida por recursos
+  (misma escala del 44 % que el foreground); el launcher del dispositivo no
+  tenía activados los iconos temáticos, por lo que no se verificó visualmente
+  con esa máscara.
+- **Datos:** tras la actualización se mantuvieron 17 canciones, 3 playlists y
+  el historial; la reproducción en segundo plano siguió activa durante las
+  pruebas.
+

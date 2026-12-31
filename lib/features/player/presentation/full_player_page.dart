@@ -173,29 +173,35 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
                             ],
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        Text(
-                          technical,
-                          key: const ValueKey('player-technical'),
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: BloomColors.textSecondary,
-                            letterSpacing: 0.1,
+                        const SizedBox(height: 8),
+                        Center(
+                          child: Text(
+                            technical,
+                            key: const ValueKey('player-technical'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: BloomColors.textSecondary,
+                              letterSpacing: 0.1,
+                            ),
                           ),
                         ),
                         if (state.errorMessage != null) ...[
                           const SizedBox(height: 10),
-                          Text(
-                            state.errorMessage!,
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: Color(0xFFB3261E),
+                          Center(
+                            child: Text(
+                              state.errorMessage!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: Color(0xFFB3261E),
+                              ),
                             ),
                           ),
                         ],
-                        const Spacer(),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 20),
                         Row(
+                          key: const ValueKey('player-controls'),
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             _ModeButton(
