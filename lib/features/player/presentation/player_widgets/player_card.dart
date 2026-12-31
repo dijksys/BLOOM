@@ -12,6 +12,7 @@ import '../../../music_library/domain/song.dart';
 import '../../domain/audio_format_info.dart';
 import '../../domain/playback_state.dart';
 import '../player_providers.dart';
+import '../player_transition.dart';
 
 /// Tarjeta independiente del reproductor a pantalla completa.
 ///
@@ -30,7 +31,6 @@ class PlayerCard extends ConsumerStatefulWidget {
 class _PlayerCardState extends ConsumerState<PlayerCard> {
   double? _dragValueMs;
 
-  static const Color _cardColor = BloomColors.subtle;
   static const double _horizontalPadding = 18;
   static const double _verticalPadding = 16;
 
@@ -38,18 +38,42 @@ class _PlayerCardState extends ConsumerState<PlayerCard> {
   Widget build(BuildContext context) {
     final state = ref.watch(playbackStateProvider);
     final track = state.currentTrack;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
-    return Container(
+    Widget surface = const BloomPlayerHeroSurface(
+      key: ValueKey('player-card-surface'),
+      borderRadius: BloomPlayerHeroMetrics.cardRadius,
+      color: BloomPlayerHeroMetrics.cardColor,
+      borderColor: BloomPlayerHeroMetrics.borderColor,
+      boxShadow: BloomPlayerHeroMetrics.cardShadows,
+    );
+    if (!disableAnimations) {
+      surface = Hero(
+        tag: BloomPlayerHeroTags.surface,
+        createRectTween: BloomPlayerHeroFlight.rectTween,
+        flightShuttleBuilder: BloomPlayerHeroFlight.shuttleBuilder,
+        child: surface,
+      );
+    }
+
+    return ClipRRect(
       key: const ValueKey('player-card'),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: _cardColor,
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: BloomColors.border),
+      borderRadius: BorderRadius.circular(BloomPlayerHeroMetrics.cardRadius),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(child: surface),
+          Positioned.fill(
+            child: BloomPlayerReveal(
+              key: BloomPlayerHeroTags.cardContent,
+              animation: ModalRoute.of(context)?.animation,
+              child: track == null
+                  ? _buildEmptyState(context)
+                  : _buildPlayer(context, state, track),
+            ),
+          ),
+        ],
       ),
-      child: track == null
-          ? _buildEmptyState(context)
-          : _buildPlayer(context, state, track),
     );
   }
 

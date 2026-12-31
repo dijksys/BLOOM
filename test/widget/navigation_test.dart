@@ -4,6 +4,7 @@ import 'package:bloom/features/music_library/presentation/music_page.dart';
 import 'package:bloom/shared/widgets/bloom_floating_surface.dart';
 import 'package:bloom/shared/widgets/song_tile.dart';
 import 'package:bloom/features/player/domain/playback_state.dart';
+import 'package:bloom/features/player/presentation/player_transition.dart';
 import 'package:bloom/platform/android/audio_library/device_audio_library.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -182,18 +183,20 @@ void main() {
             matching: find.byType(BloomFloatingSurface),
           )
           .first;
-      final miniContainer = find
+      final miniSurface = find
           .descendant(
             of: find.byKey(const ValueKey('mini-player')),
-            matching: find.byType(Container),
+            matching: find.byType(BloomPlayerHeroSurface),
           )
           .first;
 
       // Mini reproductor: se conserva blanco opaco con radio 32.
-      final miniDecoration =
-          tester.widget<Container>(miniContainer).decoration! as BoxDecoration;
-      expect(miniDecoration.color, BloomColors.surface);
-      expect(miniDecoration.borderRadius, BorderRadius.circular(32));
+      final miniSurfaceWidget = tester.widget<BloomPlayerHeroSurface>(
+        miniSurface,
+      );
+      expect(miniSurfaceWidget.color, BloomColors.surface);
+      expect(miniSurfaceWidget.borderRadius, 32);
+      expect(miniSurfaceWidget.boxShadow, isNotEmpty);
 
       // Píldoras: superficie translúcida (~92 % blanco) con blur propio.
       expect(BloomFloatingSurface.surfaceColor.a, inInclusiveRange(0.88, 0.94));
@@ -222,7 +225,7 @@ void main() {
         findsNothing,
       );
 
-      final miniRect = tester.getRect(miniContainer);
+      final miniRect = tester.getRect(miniSurface);
       final mainRect = tester.getRect(mainPill);
       final settingsRect = tester.getRect(settingsPill);
       expect(miniRect.height, 64);

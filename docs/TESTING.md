@@ -19,7 +19,7 @@ Resultado local con Flutter 3.50.4 / Dart 3.14.4:
 - `dart format --output=none --set-exit-if-changed .` → 0 archivos sin formatear.
 - `flutter analyze --fatal-infos` → **No issues found**.
 - `dart run tool/verify_brand_assets.dart` → **Identidad gráfica válida**.
-- `flutter test --coverage` → **131 pruebas, todas correctas** (cobertura de
+- `flutter test --coverage` → **140 pruebas, todas correctas** (cobertura de
   líneas de `lcov.info`: ~54,3 %; incluye código generado y widgets no
   ejercitados en pruebas).
 - `flutter build apk --debug` → APK generada correctamente.
@@ -110,7 +110,15 @@ estados), en una superficie de 360×800 lógicos (Moto G34).
   Música desde el reproductor que cierra la ruta conservando pista, cola y
   llamadas al motor; adaptación sin desbordes a 320×720 y con scroll a una
   pantalla baja de 360×500 manteniendo la navegación visible; estado vacío con
-  tarjeta y navegación.
+  tarjeta y navegación; transición Hero píldora ↔ tarjeta con vuelo de
+  superficie (`player-hero-flight-surface`) en fotogramas intermedios,
+  progresión de radio/color/sombra, contenido compacto que se desvanece y
+  contenido completo que aparece con fundido/escala, vuelo inverso por
+  `player-back` y atrás de Android, navegación a las cinco pestañas con cierre
+  animado y estado de reproducción intacto, pulsaciones repetidas sin apilar
+  rutas, controles internos que no abren el reproductor, ruta directa sin Hero
+  de origen, título/artista extensos en 320×720, cambio de pista durante la
+  transición y reducción de movimiento.
 - **Playlists**: flujo completo crear → abrir → añadir (sin duplicar) → reproducir
   en orden → empezar por una canción → quitar → renombrar → eliminar; nombre
   vacío con error; límite de dos fijadas con aviso y sin desfijar en silencio;

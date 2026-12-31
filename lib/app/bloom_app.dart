@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app_router.dart';
-import 'app_shell.dart';
 import 'app_theme.dart';
 
 class BloomApp extends StatelessWidget {
@@ -14,7 +13,7 @@ class BloomApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: buildBloomTheme(),
       themeMode: ThemeMode.light,
-      home: const AppShell(),
+      initialRoute: AppRoutes.shell,
       onGenerateRoute: onGenerateAppRoute,
     );
   }

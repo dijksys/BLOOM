@@ -363,7 +363,7 @@ flutter analyze --fatal-infos
 flutter test --coverage
 ```
 
-La suite cubre tres niveles (131 pruebas automatizadas):
+La suite cubre tres niveles (140 pruebas automatizadas):
 
 - **Unitarias:** popularidad y límites, umbral de reproducción válida (una vez
   por sesión, canciones cortas, configurable), formatos técnicos sin valores
@@ -376,7 +376,8 @@ La suite cubre tres niveles (131 pruebas automatizadas):
   preferencias y estadísticas.
 - **Widgets/integración:** navegación entre las cinco secciones, estados vacíos
   y permisos, escaneo, límite de 8 y de 6, reproductor compacto, reproductor
-  completo con sus controles y progreso, actualización del compacto ante
+  completo con sus controles y progreso, transición Hero del reproductor,
+  actualización del compacto ante
   cambios externos del motor, playlists de extremo a extremo, búsqueda con
   debounce e historial, ajustes y teclado abierto sin desbordes.
 - **Marca y recursos Android** (`test/brand/`): ejecutan el verificador de

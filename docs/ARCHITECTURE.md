@@ -132,11 +132,53 @@ Dependencias entre funcionalidades (siempre hacia contratos):
   consumen el mismo `playbackStateProvider`/`playbackControllerProvider`; no
   existe estado paralelo de reproducción, cola, repetición o aleatorio.
 - Rutas con `Navigator` y `onGenerateAppRoute`:
-  - `/player` (pantalla completa, `fullscreenDialog`),
+  - `/` (`AppShell` en una `PageRouteBuilder` sin transición visual, para que
+    la ruta del reproductor pueda coordinar su `secondaryAnimation`),
+  - `/player` (`PageRouteBuilder` de 400 ms de entrada y 380 ms de salida con
+    `Curves.easeInOutCubic` y un `FadeTransition` discreto; sin
+    `FadeUpwards` ni desplazamiento vertical),
   - `/playlist` (argumento `int` id),
   - `/playlist/add-songs` (argumento `int` id).
 - El botón atrás de Android cierra el reproductor o el detalle y vuelve a la
   pestaña anterior del shell.
+
+### Player Shared Element Transition
+
+- **Hero tag:** `BloomPlayerHeroTags.surface` (`ValueKey('bloom.player.surface')`),
+  único en cada ruta. El Hero comparte solo la superficie decorativa, nunca el
+  contenido.
+- **Origen y destino:** `MiniPlayer` (`MiniPlayer` de 64 dp, radio 32, fondo
+  `BloomColors.surface` y sombra) y `PlayerCard` (radio 26, fondo
+  `BloomColors.subtle`, borde `BloomColors.border`). Ambos envuelven la
+  superficie en `Hero` dentro de un `Stack`; los textos, la portada y los
+  controles quedan fuera del vuelo.
+- **Shuttle builder:** `BloomPlayerHeroFlight.shuttleBuilder` usa
+  `AnimatedBuilder` sobre la animación de la ruta e interpreta
+  `HeroFlightDirection.push` (píldora → tarjeta) y `pop` (tarjeta → píldora).
+  Interpola radio, color de fondo, borde y sombra (la sombra de la píldora se
+  desvanece hasta desaparecer en la tarjeta). La superficie en vuelo se
+  identifica con la clave `player-hero-flight-surface`.
+- **Geometría:** `BloomPlayerHeroFlight.rectTween` devuelve un
+  `MaterialRectArcTween` para recorrer el arco de material entre el
+  rectángulo de origen y el destino.
+- **Animación del contenido:** el contenido del `MiniPlayer` se desvanece con
+  la `secondaryAnimation` de la ruta del shell (permanece en el árbol con
+  opacidad 0 al completarse la expansión); `BloomPlayerReveal` aplica al
+  contenido de `PlayerCard` un fundido y una escala de 0.97 → 1.0 según la
+  `animation` de su ruta, con un intervalo posterior al inicio del vuelo para
+  que primero crezca la superficie.
+- **Inverso y botón atrás:** `Navigator.maybePop`, el botón `player-back` y el
+  gesto/atrás de Android reproducen el vuelo inverso tarjeta → píldora. Elegir
+  una pestaña en `BloomFloatingNavigation` desde el reproductor actualiza
+  `selectedTabProvider`, cierra la ruta con la misma animación inversa y
+  conserva reproducción, cola y estado de `AppShell`; la navegación flotante
+  queda fuera del Hero.
+- **Degradación:** sin pista de origen (ruta `/player` directa) no hay vuelo
+  Hero y se usa la transición de página; con `MediaQuery.disableAnimationsOf`
+  se omiten Hero y animaciones de contenido, y el reproductor abre/cierra sin
+  vuelo. Las pulsaciones repetidas en el `MiniPlayer` se ignoran si su ruta ya
+  no es la actual, y los botones internos de play/pausa y siguiente no abren la
+  ruta.
 
 ## 5. Flujo de datos de la biblioteca
 

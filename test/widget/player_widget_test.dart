@@ -1,8 +1,14 @@
+import 'package:bloom/app/app_router.dart';
 import 'package:bloom/app/app_theme.dart';
 import 'package:bloom/features/player/domain/playback_state.dart';
+import 'package:bloom/features/player/presentation/full_player_page.dart';
+import 'package:bloom/features/player/presentation/player_providers.dart';
+import 'package:bloom/features/player/presentation/player_transition.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../helpers/fakes.dart';
 import '../helpers/test_harness.dart';
 
 void main() {
@@ -406,11 +412,18 @@ void main() {
         );
       }
 
-      // Tarjeta con superficie propia y esquinas redondeadas.
-      final cardContainer = tester.widget<Container>(card);
-      final cardDecoration = cardContainer.decoration! as BoxDecoration;
-      expect(cardDecoration.color, BloomColors.subtle);
-      expect(cardDecoration.borderRadius, BorderRadius.circular(26));
+      // Tarjeta con superficie propia (Hero) y esquinas redondeadas.
+      final cardClip = tester.widget<ClipRRect>(card);
+      expect(cardClip.borderRadius, BorderRadius.circular(26));
+      final cardSurface = tester.widget<BloomPlayerHeroSurface>(
+        find.descendant(
+          of: card,
+          matching: find.byKey(const ValueKey('player-card-surface')),
+        ),
+      );
+      expect(cardSurface.color, BloomColors.subtle);
+      expect(cardSurface.borderRadius, 26);
+      expect(cardSurface.borderColor, BloomColors.border);
 
       // Separación entre tarjeta y navegación: 16–24 dp.
       final cardRect = tester.getRect(card);
@@ -479,7 +492,9 @@ void main() {
     final artworkWidth = tester
         .getSize(find.byKey(const ValueKey('player-artwork')))
         .width;
-    final innerWidth = cardRect.width - 36; // padding interior 18 * 2
+    // En tarjetas < 300 dp el padding interior baja a 12 dp por lado.
+    final horizontalPadding = cardRect.width < 300 ? 12.0 : 18.0;
+    final innerWidth = cardRect.width - horizontalPadding * 2;
     expect(
       artworkWidth,
       inInclusiveRange(innerWidth * 0.70, innerWidth * 0.90),
@@ -539,4 +554,504 @@ void main() {
       expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
     }
   });
+
+  testWidgets('la expansión del mini reproductor utiliza una transición Hero', (
+    tester,
+  ) async {
+    final harness = await pumpBloom(
+      tester,
+      songs: sampleScannedSongs(count: 2),
+    );
+    await harness.playback.playQueue(const [
+      PlaybackTrack(
+        songId: 1,
+        contentUri: 'content://media/1',
+        title: 'Pista Hero',
+        artist: 'Artista Hero',
+        durationMs: 60000,
+      ),
+    ], origin: PlaybackOrigin.music);
+    await tester.pumpAndSettle();
+
+    final mini = find.byKey(const ValueKey('mini-player'));
+    expect(mini, findsOneWidget);
+    final sourceHero = find.descendant(
+      of: mini,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Hero && widget.tag == BloomPlayerHeroTags.surface,
+      ),
+    );
+    expect(sourceHero, findsOneWidget);
+    // Un único Hero con la etiqueta compartida en la ruta de origen.
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Hero && widget.tag == BloomPlayerHeroTags.surface,
+      ),
+      findsOneWidget,
+    );
+    final pillRect = tester.getRect(mini);
+    expect(pillRect.height, 64);
+
+    await tester.tap(mini);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(tester.takeException(), isNull);
+
+    // Superficie en vuelo a los 120 ms: crece y no es aún la tarjeta.
+    final flightFinder = find.byKey(BloomPlayerHeroTags.flightSurface);
+    expect(flightFinder, findsOneWidget);
+    final flight120 = tester.widget<BloomPlayerHeroSurface>(flightFinder);
+    final rect120 = tester.getRect(flightFinder);
+    expect(flight120.borderRadius, inExclusiveRange(26, 32));
+    expect(flight120.color, isNot(BloomColors.surface));
+    expect(flight120.color, isNot(BloomColors.subtle));
+    expect(flight120.boxShadow, isNotEmpty);
+    expect(flight120.boxShadow.first.blurRadius, inExclusiveRange(0, 18));
+    expect(rect120.height, greaterThan(pillRect.height));
+    expect(rect120.width, closeTo(pillRect.width, 1));
+    expect(flight120.borderColor, BloomColors.border);
+
+    // El contenido compacto pierde opacidad progresivamente.
+    final miniOpacityFinder = find
+        .descendant(
+          of: find.byKey(BloomPlayerHeroTags.miniContent),
+          matching: find.byType(Opacity),
+        )
+        .first;
+    final miniOpacity120 = tester.widget<Opacity>(miniOpacityFinder).opacity;
+    expect(miniOpacity120, inExclusiveRange(0, 1));
+
+    // El contenido de PlayerCard aparece progresivamente (fade + escala leve).
+    final cardContent = find.byKey(BloomPlayerHeroTags.cardContent);
+    final fadeFinder = find.descendant(
+      of: cardContent,
+      matching: find.byType(FadeTransition),
+    );
+    expect(fadeFinder, findsOneWidget);
+    final fade120 = tester.widget<FadeTransition>(fadeFinder).opacity.value;
+    expect(fade120, inExclusiveRange(0, 1));
+    final scaleFinder = find.descendant(
+      of: cardContent,
+      matching: find.byType(ScaleTransition),
+    );
+    final scale120 = tester.widget<ScaleTransition>(scaleFinder).scale.value;
+    expect(scale120, inExclusiveRange(0.97, 1.0));
+
+    // A los 240 ms la superficie sigue creciendo y el contenido compacto ya
+    // terminó de ocultarse.
+    await tester.pump(const Duration(milliseconds: 120));
+    final flight240 = tester.widget<BloomPlayerHeroSurface>(flightFinder);
+    final rect240 = tester.getRect(flightFinder);
+    expect(rect240.height, greaterThan(rect120.height));
+    expect(flight240.borderRadius, lessThan(flight120.borderRadius));
+    expect(
+      flight240.boxShadow.first.blurRadius,
+      lessThan(flight120.boxShadow.first.blurRadius),
+    );
+    final miniOpacity240 = tester.widget<Opacity>(miniOpacityFinder).opacity;
+    expect(miniOpacity240, 0);
+    final fade240 = tester.widget<FadeTransition>(fadeFinder).opacity.value;
+    expect(fade240, greaterThan(fade120));
+    expect(fade240, lessThanOrEqualTo(1));
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpAndSettle();
+    // La superficie de vuelo termina; queda la tarjeta destino.
+    expect(flightFinder, findsNothing);
+    expect(find.byKey(const ValueKey('player-card')), findsOneWidget);
+    final destinationHero = find.descendant(
+      of: find.byKey(const ValueKey('player-card')),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Hero && widget.tag == BloomPlayerHeroTags.surface,
+      ),
+    );
+    expect(destinationHero, findsOneWidget);
+    final cardSurface = tester.widget<BloomPlayerHeroSurface>(
+      find.byKey(const ValueKey('player-card-surface')),
+    );
+    expect(cardSurface.borderRadius, 26);
+    expect(cardSurface.color, BloomColors.subtle);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'el reproductor completo vuelve a la píldora mediante Hero inverso',
+    (tester) async {
+      final harness = await pumpBloom(
+        tester,
+        songs: sampleScannedSongs(count: 2),
+      );
+      await harness.playback.playQueue(const [
+        PlaybackTrack(
+          songId: 1,
+          contentUri: 'content://media/1',
+          title: 'Pista Hero',
+          artist: 'Artista Hero',
+          durationMs: 60000,
+        ),
+      ], origin: PlaybackOrigin.music);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('mini-player')));
+      await tester.pumpAndSettle();
+      final cardRect = tester.getRect(
+        find.byKey(const ValueKey('player-card')),
+      );
+      final trackBefore = harness.playback.state.currentTrack;
+      final queueBefore = List.of(harness.playback.state.queue);
+      final callsBefore = List.of(harness.playback.calls);
+
+      await tester.tap(find.byKey(const ValueKey('player-back')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(tester.takeException(), isNull);
+      final flightFinder = find.byKey(BloomPlayerHeroTags.flightSurface);
+      expect(flightFinder, findsOneWidget);
+      final flight120 = tester.widget<BloomPlayerHeroSurface>(flightFinder);
+      final rect120 = tester.getRect(flightFinder);
+      expect(flight120.borderRadius, inExclusiveRange(26, 32));
+      expect(rect120.height, lessThan(cardRect.height));
+      expect(rect120.height, greaterThan(64));
+
+      await tester.pump(const Duration(milliseconds: 120));
+      final flight240 = tester.widget<BloomPlayerHeroSurface>(flightFinder);
+      final rect240 = tester.getRect(flightFinder);
+      expect(rect240.height, lessThan(rect120.height));
+      expect(rect240.height, greaterThan(64));
+      expect(flight240.borderRadius, greaterThan(flight120.borderRadius));
+      expect(flight240.color, isNot(BloomColors.subtle));
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpAndSettle();
+      expect(find.byKey(BloomPlayerHeroTags.flightSurface), findsNothing);
+      expect(find.byKey(const ValueKey('player-card')), findsNothing);
+      expect(find.byKey(const ValueKey('mini-player')), findsOneWidget);
+      final miniSurface = tester.widget<BloomPlayerHeroSurface>(
+        find.byKey(const ValueKey('mini-player-surface')),
+      );
+      expect(miniSurface.borderRadius, 32);
+      expect(miniSurface.color, BloomColors.surface);
+      final miniOpacity = tester
+          .widget<Opacity>(
+            find
+                .descendant(
+                  of: find.byKey(BloomPlayerHeroTags.miniContent),
+                  matching: find.byType(Opacity),
+                )
+                .first,
+          )
+          .opacity;
+      expect(miniOpacity, 1);
+      expect(harness.playback.state.currentTrack, same(trackBefore));
+      expect(harness.playback.state.queue, queueBefore);
+      expect(harness.playback.calls, callsBefore);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('el botón atrás de Android minimiza el reproductor con Hero', (
+    tester,
+  ) async {
+    final harness = await pumpBloom(
+      tester,
+      songs: sampleScannedSongs(count: 1),
+    );
+    await harness.playback.playQueue(const [
+      PlaybackTrack(
+        songId: 1,
+        contentUri: 'content://media/1',
+        title: 'Pista Hero',
+        artist: 'Artista Hero',
+        durationMs: 60000,
+      ),
+    ], origin: PlaybackOrigin.music);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mini-player')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('player-card')), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(find.byKey(BloomPlayerHeroTags.flightSurface), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('player-card')), findsNothing);
+    expect(find.byKey(const ValueKey('mini-player')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('pulsaciones repetidas en el MiniPlayer no apilan rutas', (
+    tester,
+  ) async {
+    final harness = await pumpBloom(
+      tester,
+      songs: sampleScannedSongs(count: 1),
+    );
+    await harness.playback.playQueue(const [
+      PlaybackTrack(
+        songId: 1,
+        contentUri: 'content://media/1',
+        title: 'Pista Hero',
+        artist: 'Artista Hero',
+        durationMs: 60000,
+      ),
+    ], origin: PlaybackOrigin.music);
+    await tester.pumpAndSettle();
+    final mini = find.byKey(const ValueKey('mini-player'));
+    await tester.tap(mini);
+    await tester.tap(mini, warnIfMissed: false);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FullPlayerPage), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('player-back')));
+    await tester.pumpAndSettle();
+    // Una sola ruta apilada: un único pop vuelve a AppShell.
+    expect(find.byKey(const ValueKey('player-card')), findsNothing);
+    expect(find.byKey(const ValueKey('mini-player')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('los controles del MiniPlayer no abren el reproductor completo', (
+    tester,
+  ) async {
+    final harness = await pumpBloom(
+      tester,
+      songs: sampleScannedSongs(count: 2),
+    );
+    await harness.playback.playQueue(const [
+      PlaybackTrack(
+        songId: 1,
+        contentUri: 'content://media/1',
+        title: 'Pista Hero',
+        artist: 'Artista Hero',
+        durationMs: 60000,
+      ),
+    ], origin: PlaybackOrigin.music);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('mini-play-pause')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('player-card')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('mini-next')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('player-card')), findsNothing);
+    expect(harness.playback.calls, contains('togglePlayPause'));
+    expect(harness.playback.calls, contains('next'));
+    expect(find.byKey(const ValueKey('mini-player')), findsOneWidget);
+  });
+
+  testWidgets(
+    'navegar desde el reproductor completo cierra con animación y conserva la reproducción',
+    (tester) async {
+      final harness = await pumpBloom(
+        tester,
+        songs: sampleScannedSongs(count: 3),
+      );
+      final songs = await harness.db.songsDao.getAvailableSongs();
+      await tester.tap(find.byKey(const ValueKey('nav-music')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('music-song-${songs.first.id}')));
+      await tester.pumpAndSettle();
+      final trackBefore = harness.playback.state.currentTrack;
+      final positionBefore = harness.playback.state.position;
+      final queueBefore = List.of(harness.playback.state.queue);
+
+      const targets = [
+        ('nav-home', 'Inicio'),
+        ('nav-music', 'Música'),
+        ('nav-playlists', 'Playlists'),
+        ('nav-search', 'Buscar'),
+        ('nav-settings', 'Ajustes'),
+      ];
+      for (final (navKey, title) in targets) {
+        final callsBefore = List.of(harness.playback.calls);
+        await tester.tap(find.byKey(const ValueKey('mini-player')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('player-card')), findsOneWidget);
+
+        await tester.tap(find.byKey(ValueKey(navKey)));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 120));
+        expect(
+          find.byKey(BloomPlayerHeroTags.flightSurface),
+          findsOneWidget,
+          reason: 'cierre animado hacia $navKey',
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('player-card')), findsNothing);
+        expect(find.byKey(const ValueKey('mini-player')), findsOneWidget);
+        expect(find.text(title), findsOneWidget, reason: title);
+        expect(harness.playback.state.currentTrack, same(trackBefore));
+        expect(harness.playback.state.position, positionBefore);
+        expect(harness.playback.state.queue, queueBefore);
+        expect(harness.playback.calls, callsBefore);
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
+  testWidgets(
+    'la transición soporta títulos y artistas extensos en pantalla estrecha',
+    (tester) async {
+      final harness = await pumpBloom(
+        tester,
+        songs: sampleScannedSongs(count: 1),
+      );
+      await harness.playback.playQueue(const [
+        PlaybackTrack(
+          songId: 7,
+          contentUri: 'content://media/7',
+          title: 'Un título extraordinariamente largo que necesita dos líneas completas para mostrarse',
+          artist: 'Un artista con un nombre igualmente extenso que debe truncarse correctamente',
+          durationMs: 180000,
+        ),
+      ], origin: PlaybackOrigin.music);
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(640, 1440); // 320 x 720
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('mini-player')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(BloomPlayerHeroTags.flightSurface), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('player-title')), findsOneWidget);
+      expect(find.byKey(const ValueKey('player-artist')), findsOneWidget);
+      expect(find.byKey(const ValueKey('player-controls')), findsOneWidget);
+      for (final key in [
+        'nav-home',
+        'nav-music',
+        'nav-playlists',
+        'nav-search',
+        'nav-settings',
+      ]) {
+        expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+      }
+
+      // Cambios de pista, play/pausa y progreso con el reproductor abierto.
+      harness.playback.emit(
+        harness.playback.state.copyWith(
+          currentTrack: const PlaybackTrack(
+            songId: 8,
+            contentUri: 'content://media/8',
+            title: 'Otra pista',
+            artist: 'Otro artista',
+            durationMs: 90000,
+          ),
+          currentIndex: 0,
+          position: const Duration(seconds: 30),
+          duration: const Duration(seconds: 90),
+          playing: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Otra pista'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'ruta directa del reproductor sin MiniPlayer no lanza errores de Hero',
+    (tester) async {
+      final fake = FakePlaybackController(
+        const PlaybackState(
+          currentTrack: PlaybackTrack(
+            songId: 1,
+            contentUri: 'content://media/1',
+            title: 'Directa',
+            artist: 'Artista',
+            durationMs: 60000,
+          ),
+          queue: [
+            PlaybackTrack(
+              songId: 1,
+              contentUri: 'content://media/1',
+              title: 'Directa',
+              artist: 'Artista',
+              durationMs: 60000,
+            ),
+          ],
+          duration: Duration(seconds: 60),
+        ),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [playbackControllerProvider.overrideWithValue(fake)],
+          child: MaterialApp(
+            theme: buildBloomTheme(),
+            home: const Scaffold(body: SizedBox.shrink()),
+            onGenerateRoute: onGenerateAppRoute,
+          ),
+        ),
+      );
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      navigator.pushNamed(AppRoutes.player);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(tester.takeException(), isNull);
+      // Sin Hero de origen no hay vuelo; se usa la transición discreta.
+      expect(find.byKey(BloomPlayerHeroTags.flightSurface), findsNothing);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('player-card')), findsOneWidget);
+      expect(find.text('Directa'), findsOneWidget);
+      expect(find.byKey(const ValueKey('nav-home')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // El botón volver también funciona en la ruta directa.
+      await tester.tap(find.byKey(const ValueKey('player-back')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('player-card')), findsNothing);
+      expect(find.byKey(const ValueKey('nav-home')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'con animaciones desactivadas el reproductor abre sin vuelo Hero',
+    (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      final harness = await pumpBloom(
+        tester,
+        songs: sampleScannedSongs(count: 1),
+      );
+      await harness.playback.playQueue(const [
+        PlaybackTrack(
+          songId: 1,
+          contentUri: 'content://media/1',
+          title: 'Pista Hero',
+          artist: 'Artista Hero',
+          durationMs: 60000,
+        ),
+      ], origin: PlaybackOrigin.music);
+      await tester.pumpAndSettle();
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Hero && widget.tag == BloomPlayerHeroTags.surface,
+        ),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const ValueKey('mini-player')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(find.byKey(BloomPlayerHeroTags.flightSurface), findsNothing);
+      expect(find.byKey(const ValueKey('player-card')), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('player-card')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('player-back')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('player-card')), findsNothing);
+      expect(find.byKey(const ValueKey('mini-player')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
