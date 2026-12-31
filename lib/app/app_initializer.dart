@@ -29,6 +29,9 @@ Future<BloomAudioHandler> initializeAudioPlayback({
   return AudioService.init<BloomAudioHandler>(
     builder: () => handler,
     config: const AudioServiceConfig(
+      // Icono pequeño monocromático propio (marca blanca de BLOOM); nunca el
+      // icono de launcher ni el icono predeterminado de Flutter.
+      androidNotificationIcon: 'drawable/ic_stat_bloom',
       androidNotificationChannelId: 'com.bloom.bloom.playback',
       androidNotificationChannelName: 'Reproducción',
       androidNotificationChannelDescription:

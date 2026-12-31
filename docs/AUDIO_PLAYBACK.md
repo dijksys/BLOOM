@@ -120,6 +120,11 @@ mensaje de error.
 - La notificación usa `MediaStyle` del sistema (Android decide el aspecto
   final). Con portada embebida, el sistema la muestra como fondo/arte de la
   tarjeta multimedia.
+- **Icono pequeño de la notificación:** `AudioServiceConfig.androidNotificationIcon`
+  se fija en `'drawable/ic_stat_bloom'` (marca blanca monocromática con fondo
+  transparente, generada desde `BLOOM.png`). No se usa `mipmap/ic_launcher` ni
+  el icono de Flutter. La portada de la canción sigue viniendo de `artUri` y no
+  se sustituye por el logo.
 
 ## 8. Enfoque de audio, interrupciones y auriculares
 

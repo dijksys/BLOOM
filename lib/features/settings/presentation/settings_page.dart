@@ -139,13 +139,14 @@ class SettingsPage extends ConsumerWidget {
             Container(
               width: 52,
               height: 52,
-              padding: const EdgeInsets.all(11),
+              padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
-                color: BloomColors.textPrimary,
+                color: BloomColors.surface,
                 borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: BloomColors.border),
               ),
               child: Image.asset(
-                'assets/brand/bloom_logo.png',
+                'assets/brand/bloom_logo_dark.png',
                 fit: BoxFit.contain,
                 errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),

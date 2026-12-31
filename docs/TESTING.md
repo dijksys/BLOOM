@@ -4,6 +4,9 @@
 
 ```bash
 flutter pub get
+dart run tool/generate_brand_assets.dart
+dart run flutter_launcher_icons
+dart run tool/verify_brand_assets.dart
 dart run build_runner build
 dart format --output=none --set-exit-if-changed .
 flutter analyze --fatal-infos
@@ -15,8 +18,9 @@ Resultado local con Flutter 3.50.4 / Dart 3.14.4:
 
 - `dart format --output=none --set-exit-if-changed .` → 0 archivos sin formatear.
 - `flutter analyze --fatal-infos` → **No issues found**.
-- `flutter test --coverage` → **115 pruebas, todas correctas** (cobertura de
-  líneas de `lcov.info`: ~56,5 %; incluye código generado y widgets no
+- `dart run tool/verify_brand_assets.dart` → **Identidad gráfica válida**.
+- `flutter test --coverage` → **117 pruebas, todas correctas** (cobertura de
+  líneas de `lcov.info`: ~56,6 %; incluye código generado y widgets no
   ejercitados en pruebas).
 - `flutter build apk --debug` → APK generada correctamente.
 
@@ -108,6 +112,19 @@ estados), en una superficie de 360×800 lógicos (Moto G34).
 - **Teclado**: con `viewInsets` simulando teclado se oculta la barra inferior,
   no hay desbordamientos y al cerrarlo vuelve la navegación.
 
+### 2.4 Marca y recursos Android (`test/brand/`)
+
+- `brand_assets_test.dart` ejecuta `verifyBrandAssets()` sobre el repositorio:
+  original intacto por SHA-256, copias exactas, existencia y dimensiones de
+  todos los PNG, píxeles visibles y transparencia de foreground/notificación,
+  iconos de app con fondo claro, configuración de `flutter_launcher_icons`,
+  XML del launcher con foreground y monochrome, manifiesto con
+  `@mipmap/launcher_icon`, ausencia de `mipmap-*/ic_launcher.png` de Flutter,
+  Ajustes usando `bloom_logo_dark.png`, `androidNotificationIcon` configurado y
+  recursos locales referenciados por el README existentes.
+- Comprueba además que `BLOOM.png`, `bloom_logo_original.png` y
+  `bloom_logo.png` comparten el SHA-256 esperado.
+
 ## 3. Pruebas físicas en Moto G34 5G
 
 ### 3.1 Dispositivo
@@ -151,9 +168,14 @@ total).
   BLOOM cuando no hay arte.
 - Legibilidad y scroll correctos; listas y contenido no quedan ocultos tras la
   barra.
-- Logo original `BLOOM.png` visible en Ajustes (marca blanca sobre contenedor
-  negro redondeado), en el icono de launcher/Recientes y como sustitución
-  neutral de portada en gris claro.
+- **Icono de launcher (Recientes/launcher):** icono adaptativo blanco con la
+  marca oscura de BLOOM centrada, sin recortes ni símbolo de Flutter.
+- **Ajustes → Aplicación:** logo oscuro `bloom_logo_dark.png` sobre contenedor
+  blanco de 52×52 dp con borde `#EEEEEE` y radio 14 dp; sin fondo negro.
+- **Notificación:** icono pequeño propio de BLOOM (marca blanca) en la tarjeta
+  multimedia; sin icono de Flutter; la portada del álbum se mantiene cuando la
+  pista tiene arte embebido.
+- Sustitución neutral de portada con la marca original en gris claro.
 
 ### 3.3 Pruebas funcionales realizadas en el dispositivo
 
@@ -204,7 +226,40 @@ Con reproducción real en curso:
   muestra "reproduciendo" indefinidamente) y al pulsar reproducir reinicia la
   pista.
 
-### 3.5 Comportamientos anómalos detectados y corregidos durante las pruebas
+### 3.5 Verificación de identidad visual (corrección de recursos)
+
+Realizada sobre el Moto G34 5G con `adb install -r` (sin `pm clear` ni
+desinstalación); se conservaron 17 canciones, 3 playlists, 30 entradas de
+historial y las preferencias existentes.
+
+- **Launcher/Recientes:** el icono muestra fondo blanco y la marca oscura de
+  BLOOM centrada, sin recorte y sin el icono azul de Flutter. Se comprobó en la
+  pantalla de recientes del launcher (icono adaptativo enmascarado).
+- **Ajustes:** se comprobó visualmente la sección Aplicación con el nuevo
+  contenedor blanco, borde sutil y logo oscuro; se mantienen nombre, versión y
+  texto descriptivo.
+- **Notificación con portada:** reproduciendo «Diez Segundos» (MP3 con portada
+  embebida) la tarjeta multimedia muestra la portada, título, artista, pausa y
+  progreso; el icono pequeño es la marca blanca de BLOOM y no el icono de
+  Flutter.
+- **Notificación sin portada:** con una pista sin arte la tarjeta muestra el
+  icono de BLOOM, título, artista, pausa, anterior y siguiente.
+- **Controles desde la notificación:** pausa → `PAUSED`; reproducir → `PLAYING`;
+  siguiente → cambia a `AUD-20260516-WA0000` y actualiza la notificación.
+- **Pantalla apagada:** con `KEYCODE_POWER` (`mWakefulness=Asleep`) la sesión
+  permanece `PLAYING` y la posición avanza (13,7 s → 19,5 s en 6 s).
+- **APK:** `aapt2 dump resources` confirma que el icono pequeño de la
+  notificación (`Icon id=0x7f06000f`) corresponde a `drawable/ic_stat_bloom`;
+  `aapt dump badging` muestra `launcher_icon.xml` como icono de aplicación y no
+  existen recursos `mipmap-*/ic_launcher.png` de Flutter.
+- **Generador:** `dart run tool/generate_brand_assets.dart`,
+  `dart run flutter_launcher_icons` y
+  `dart run tool/verify_brand_assets.dart` terminaron correctamente y dos
+  ejecuciones consecutivas produjeron los mismos SHA-256 en todos los PNG/XML
+  (idempotencia); `BLOOM.png` y sus copias conservaron el SHA-256
+  `15d7010332ffbaced7bb679eab4bcd5dc318d9b1b00b9f448ddf393983fa0f99`.
+
+### 3.6 Comportamientos anómalos detectados y corregidos durante las pruebas
 
 - **Aleatorio**: al reconstruir la cola, `just_audio` emitía un índice
   transitorio que cerraba la sesión y persistía la pista equivocada. Se ignoran
@@ -227,8 +282,21 @@ Con reproducción real en curso:
 - **Toque a través del diálogo de permisos**: al conceder permiso, el toque
   podía caer sobre una fila de canción ya dibujada e iniciar reproducción; es
   comportamiento del sistema al cerrar el diálogo, no un fallo de la app.
+- **Foreground adaptativo transparente (corregido):** `_compose()` usaba la
+  opacidad del fondo como opacidad de la marca; con fondo transparente el PNG
+  quedaba vacío y el launcher mostraba solo el fondo negro. Ahora la opacidad
+  del fondo, la de la marca, el color y el alfa original son independientes y
+  se validan píxeles visibles.
+- **Icono de launcher oscuro y con icono de Flutter (corregido):** se pasó a
+  fondo blanco `#FFFFFF` con marca `#111111`, capa `monochrome`, y se
+  eliminaron los `mipmap-*/ic_launcher.png` azules del template.
+- **Icono de notificación predeterminado (corregido):** se configuró
+  `androidNotificationIcon: 'drawable/ic_stat_bloom'` con recursos
+  monocromáticos blancos generados desde `BLOOM.png`.
+- **Ajustes con contenedor negro (corregido):** ahora usa
+  `bloom_logo_dark.png` sobre fondo blanco con borde `#EEEEEE`.
 
-### 3.6 Pruebas no realizadas o no verificables en este entorno
+### 3.7 Pruebas no realizadas o no verificables en este entorno
 
 - **Desconexión de auriculares/Bluetooth**: no había auriculares ni dispositivo
   Bluetooth conectado y el entorno no permite inyectar
@@ -246,8 +314,10 @@ Con reproducción real en curso:
 ## 4. Integración continua
 
 `.github/workflows/ci.yml` reproduce el flujo local: checkout, Java 21, Flutter
-3.50.4 stable con caché, `pub get`, `build_runner`, formato, análisis con
-`--fatal-infos`, `flutter test --coverage`, `flutter build apk --debug` y
+3.50.4 stable con caché, `pub get`, generación de recursos de marca, generación
+de iconos de launcher (`flutter_launcher_icons`), validación de identidad
+gráfica (`tool/verify_brand_assets.dart`), `build_runner`, formato, análisis
+con `--fatal-infos`, `flutter test --coverage`, `flutter build apk --debug` y
 publicación del APK como artefacto temporal, con `permissions: contents: read`.
 
 - YAML validado localmente con un parser.

@@ -1,4 +1,24 @@
-# BLOOM
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="BLOOM.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/bloom_logo_dark.png">
+    <img src="assets/brand/bloom_logo_dark.png" width="160" alt="BLOOM — Reproductor de música local">
+  </picture>
+</p>
+
+<h1 align="center">BLOOM</h1>
+
+<p align="center">
+  Reproductor de música local, minimalista y offline-first.
+</p>
+
+<p align="center">
+  <img alt="Flutter 3.50.4" src="https://img.shields.io/badge/Flutter-3.50.4-02569B?style=flat-square&amp;logo=flutter&amp;logoColor=white">
+  <img alt="Dart 3.14.4" src="https://img.shields.io/badge/Dart-3.14.4-0175C2?style=flat-square&amp;logo=dart&amp;logoColor=white">
+  <img alt="Android 7.0+ (API 24+)" src="https://img.shields.io/badge/Android-7.0%2B%20(API%2024%2B)-3DDC84?style=flat-square&amp;logo=android&amp;logoColor=white">
+  <img alt="SQLite + Drift" src="https://img.shields.io/badge/SQLite-Drift-003B57?style=flat-square&amp;logo=sqlite&amp;logoColor=white">
+  <img alt="Licencia MIT" src="https://img.shields.io/badge/Licencia-MIT-111111?style=flat-square">
+</p>
 
 **BLOOM** es un reproductor de música local para Android: ligero, minimalista,
 offline-first y con una interfaz blanca donde las portadas son el único
@@ -60,7 +80,8 @@ reproducción en segundo plano.
 | `path_provider`, `path`, `collection` | — | Rutas, utilidades y colecciones. |
 
 Dependencias de desarrollo: `drift_dev`, `build_runner`, `flutter_lints`,
-`flutter_launcher_icons`, `image` (solo para generar los PNG de marca).
+`flutter_launcher_icons`, `image` y `crypto` (solo para generar y verificar los
+recursos de marca).
 
 **Decisiones tecnológicas**
 
@@ -108,11 +129,13 @@ adb install -r build/app/outputs/flutter-apk/app-debug.apk
 adb shell am start -n com.bloom.bloom/.MainActivity
 ```
 
-Regenerar recursos de marca e iconos de launcher (si se cambia el logo):
+Regenerar y verificar los recursos de marca e iconos de launcher (la fuente de
+verdad es `BLOOM.png`; el generador nunca lo modifica):
 
 ```bash
 dart run tool/generate_brand_assets.dart
 dart run flutter_launcher_icons
+dart run tool/verify_brand_assets.dart
 ```
 
 > La build de release usa la firma de depuración del template; no hay
@@ -175,8 +198,8 @@ android/app/src/main/kotlin/com/bloom/bloom/
   MainActivity.kt · MediaBridge.kt · MediaStoreScanner.kt
   TechnicalMetadataReader.kt · AlbumArtCache.kt
 assets/                    brand/, images/, fonts/ (Inter + OFL)
-test/                      helpers/, unit/, database/, widget/
-tool/                      generate_brand_assets.dart
+test/                      helpers/, unit/, database/, widget/, brand/
+tool/                      generate_brand_assets.dart, verify_brand_assets.dart
 docs/                      ARCHITECTURE, DATABASE, AUDIO_PLAYBACK,
                            ANDROID_INTEGRATION, TESTING, BRAND
 .github/workflows/ci.yml
@@ -197,8 +220,16 @@ docs/                      ARCHITECTURE, DATABASE, AUDIO_PLAYBACK,
     `foregroundServiceType="mediaPlayback"` y `MediaButtonReceiver`.
   - **No** se solicita `MANAGE_EXTERNAL_STORAGE` ni acceso a todos los archivos.
 - Tema de arranque blanco, también con el sistema en modo oscuro.
-- Icono de launcher adaptativo e icono legado generados con
-  `flutter_launcher_icons` a partir de `assets/brand/`.
+- Icono de launcher: fondo blanco `#FFFFFF` + marca oscura `#111111`
+  (`assets/brand/bloom_logo_foreground.png` como foreground adaptativo al 56 %
+  dentro de la zona segura y `assets/brand/bloom_logo_icon.png` como icono
+  legado), más capa `<monochrome>` para iconos temáticos de Android 13+.
+  El manifiesto usa `android:icon="@mipmap/launcher_icon"`; no quedan iconos
+  `ic_launcher` de Flutter en `res/`.
+- Notificación multimedia: icono pequeño propio monocromático blanco
+  `drawable/ic_stat_bloom` (variantes por densidad en `res/drawable-*`),
+  configurado con `androidNotificationIcon: 'drawable/ic_stat_bloom'` en
+  `AudioServiceConfig`. La portada del álbum sigue viniendo de `artUri`.
 
 Detalle completo en [`docs/ANDROID_INTEGRATION.md`](docs/ANDROID_INTEGRATION.md).
 
@@ -273,23 +304,54 @@ Detalle completo en [`docs/AUDIO_PLAYBACK.md`](docs/AUDIO_PLAYBACK.md).
 
 ## 10. Recursos gráficos y marca
 
-- **Logo original:** `BLOOM.png` en la raíz del proyecto (1080×1080 RGBA, marca
-  blanca con fondo transparente). Se conserva intacto y se copia byte a byte en
-  `assets/brand/bloom_logo_original.png` y `assets/brand/bloom_logo.png`.
-- `assets/brand/bloom_logo_icon.png` (fondo `#111111` + marca blanca) y
-  `assets/brand/bloom_logo_foreground.png` (marca blanca sobre transparente)
-  para los iconos de launcher adaptativo y legado.
-- `assets/images/cover_placeholder.png`: sustitución neutral para pistas sin
-  portada, generada con la misma marca original en gris claro.
-- `assets/fonts/Inter-Variable.ttf` + `assets/fonts/OFL.txt` (licencia SIL OFL).
+La única fuente de identidad es **`BLOOM.png`** en la raíz (PNG 1080×1080 RGBA,
+marca blanca con fondo transparente y bordes suavizados). El original no se
+modifica; el generador lee `BLOOM.png`, comprueba su SHA-256 y escribe copias
+exactas y variantes derivadas:
 
-> **Origen del logo:** el logo original es `BLOOM.png`, en la raíz del
-> repositorio. Como la marca original es blanca sobre transparente, en la
-> interfaz se muestra dentro de un contenedor negro redondeado (Ajustes) y los
-> iconos de launcher usan fondo negro `#111111`. Los PNG derivados se generan
-> de forma reproducible con `dart run tool/generate_brand_assets.dart` y
-> `dart run flutter_launcher_icons`. Detalles en [`docs/BRAND.md`](docs/BRAND.md).
+| Recurso | Dimensiones | Uso |
+|---|---|---|
+| `BLOOM.png` | 1080×1080 RGBA | Original intacto (fuente de verdad). |
+| `assets/brand/bloom_logo_original.png` | 1080×1080 RGBA | Copia exacta del original (mismo SHA-256). |
+| `assets/brand/bloom_logo.png` | 1080×1080 RGBA | Marca blanca transparente para superficies oscuras. |
+| `assets/brand/bloom_logo_dark.png` | 1024×1024 RGBA | Marca `#111111` transparente para superficies claras: Ajustes y README en tema claro. |
+| `assets/brand/bloom_logo_foreground.png` | 1024×1024 RGBA | Foreground adaptativo: marca oscura sobre transparente, centrada y dimensionada (56 % del lienzo, dentro de la zona segura). |
+| `assets/brand/bloom_logo_icon.png` | 1024×1024 RGBA | Icono legado: fondo blanco `#FFFFFF` + marca oscura. |
+| `assets/brand/bloom_notification_icon.png` | 512×512 RGBA | Icono monocromático blanco para notificaciones (sin fondo). |
+| `android/.../drawable*/ic_stat_bloom.png` | 24–96 px (1×–4×) | Icono pequeño real de la notificación (`drawable/ic_stat_bloom`). |
+| `assets/images/cover_placeholder.png` | 600×600 RGBA | Sustitución neutral de portada (marca original en gris `#D4D4D4` sobre `#F5F5F5`). |
+| `assets/fonts/Inter-Variable.ttf` + `OFL.txt` | — | Tipografía Inter (SIL OFL 1.1). |
 
+- **Ajustes:** el logo se muestra con `bloom_logo_dark.png` dentro de un
+  contenedor blanco de 52×52 dp, radio 14 dp y borde `#EEEEEE` (sin fondo
+  negro).
+- **Launcher Android:** `flutter_launcher_icons` genera `launcher_icon`
+  (fondo `#FFFFFF`, foreground oscuro, capa monochrome) y los mipmaps legados.
+  Los antiguos `mipmap-*/ic_launcher.png` de Flutter fueron eliminados.
+- **Notificación:** `androidNotificationIcon: 'drawable/ic_stat_bloom'`; no se
+  usa el icono de launcher ni la portada como icono pequeño.
+- **README:** el encabezado usa `<picture>`: `BLOOM.png` en tema oscuro y
+  `bloom_logo_dark.png` en tema claro (con `bloom_logo_dark.png` como
+  alternativa).
+
+Generación y verificación reproducibles:
+
+```bash
+dart run tool/generate_brand_assets.dart   # variantes + drawables de notificación
+dart run flutter_launcher_icons            # mipmaps, adaptive y monochrome
+dart run tool/verify_brand_assets.dart     # falla con código != 0 si algo no cumple
+```
+
+`tool/verify_brand_assets.dart` comprueba integridad SHA-256 del original y de
+sus copias, existencia/dimensiones de todos los PNG, píxeles visibles y
+transparencia del foreground y del icono de notificación, fondo claro de los
+iconos de app, configuración del launcher y manifiesto, ausencia de iconos
+Flutter obsoletos, uso del icono oscuro en Ajustes, configuración de
+`androidNotificationIcon` y recursos referenciados por el README. Estas mismas
+comprobaciones se ejecutan en las pruebas y en el CI. Detalles en
+[`docs/BRAND.md`](docs/BRAND.md).
+
+## 11. Pruebas
 ## 11. Pruebas
 
 ```bash
@@ -297,7 +359,7 @@ flutter analyze --fatal-infos
 flutter test --coverage
 ```
 
-La suite cubre tres niveles (115 pruebas automatizadas):
+La suite cubre tres niveles (117 pruebas automatizadas):
 
 - **Unitarias:** popularidad y límites, umbral de reproducción válida (una vez
   por sesión, canciones cortas, configurable), formatos técnicos sin valores
@@ -313,6 +375,10 @@ La suite cubre tres niveles (115 pruebas automatizadas):
   completo con sus controles y progreso, actualización del compacto ante
   cambios externos del motor, playlists de extremo a extremo, búsqueda con
   debounce e historial, ajustes y teclado abierto sin desbordes.
+- **Marca y recursos Android** (`test/brand/`): ejecutan el verificador de
+  identidad gráfica para impedir regresiones de transparencia, iconos Flutter
+  obsoletos, fondo negro del launcher, icono de notificación ausente o
+  referencias rotas en el README.
 
 Las pruebas de audio real y segundo plano se hicieron en un **Moto G34 5G**
 (Android 15 / API 35). Resultados, evidencias y limitaciones en
@@ -329,16 +395,19 @@ con permisos de solo lectura (`contents: read`):
 2. Java 21 (`actions/setup-java@v4`).
 3. Flutter 3.50.4 stable con caché (`subosito/flutter-action@v2`).
 4. `flutter pub get`.
-5. `dart run build_runner build`.
-6. `dart format --output=none --set-exit-if-changed .`.
-7. `flutter analyze --fatal-infos`.
-8. `flutter test --coverage`.
-9. `flutter build apk --debug`.
-10. Publicación del APK de verificación como artefacto temporal.
+5. `dart run tool/generate_brand_assets.dart` (regenera recursos de marca).
+6. `dart run flutter_launcher_icons` (regenera iconos Android).
+7. `dart run tool/verify_brand_assets.dart` (falla si la identidad gráfica no
+   es válida).
+8. `dart run build_runner build`.
+9. `dart format --output=none --set-exit-if-changed .`.
+10. `flutter analyze --fatal-infos`.
+11. `flutter test --coverage`.
+12. `flutter build apk --debug`.
+13. Publicación del APK de verificación como artefacto temporal.
 
-El YAML fue validado localmente. **No se ha ejecutado en GitHub** porque el
-repositorio del entorno no tiene remoto configurado; no hay claves ni firmas en
-el repositorio.
+El workflow no contiene secretos ni claves privadas; el YAML se valida en local
+y se comprueba su ejecución tras cada push a `main`.
 
 ---
 
@@ -353,8 +422,9 @@ el repositorio.
   bloqueo con PIN.
 - **Firma de release:** la build de release usa la firma de depuración; no hay
   configuración de firma de producción.
-- **GitHub Actions:** workflow creado y validado, pendiente de primera ejecución
-  real en GitHub.
+- **GitHub Actions:** el workflow se valida y ejecuta en local; cualquier
+  ejecución remota depende de que GitHub Actions esté habilitado en el
+  repositorio.
 - Los archivos de prueba usados en el dispositivo (audio de ejemplo) no forman
   parte del repositorio.
 
@@ -368,3 +438,12 @@ el repositorio.
 - [`docs/ANDROID_INTEGRATION.md`](docs/ANDROID_INTEGRATION.md) — manifiesto, permisos, MediaStore y Kotlin.
 - [`docs/TESTING.md`](docs/TESTING.md) — pruebas automatizadas y físicas.
 - [`docs/BRAND.md`](docs/BRAND.md) — recursos gráficos y origen.
+
+---
+
+## 15. Licencia
+
+El proyecto se distribuye bajo **MIT License**; consulta [`LICENSE`](LICENSE).
+La tipografía Inter se incluye bajo SIL Open Font License 1.1
+(`assets/fonts/OFL.txt`). El logotipo original (`BLOOM.png`) forma parte de la
+identidad visual del proyecto.

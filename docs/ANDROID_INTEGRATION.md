@@ -34,6 +34,13 @@ Archivos relevantes: `android/settings.gradle.kts`,
   `foregroundServiceType="mediaPlayback"` y filtro de `MediaBrowserService`.
 - Receptor `com.ryanheise.audioservice.MediaButtonReceiver`.
 - Tema de arranque y tema normal blancos, también en `values-night`.
+- **Icono de launcher:** `@mipmap/launcher_icon` (adaptativo con fondo blanco
+  `#FFFFFF`, foreground oscuro y capa `monochrome`; icono legado en
+  `mipmap-*/launcher_icon.png`). Los antiguos `mipmap-*/ic_launcher.png` de
+  Flutter fueron eliminados; ver [`BRAND.md`](BRAND.md).
+- **Icono de notificación:** `drawable/ic_stat_bloom` (PNG monocromático blanco
+  con transparencia en `drawable/` y `drawable-*dpi/`), configurado en
+  `AudioServiceConfig.androidNotificationIcon`.
 
 **No se declara ni solicita `MANAGE_EXTERNAL_STORAGE`.** No se piden permisos
 de almacenamiento genéricos ni acceso a todos los archivos.
@@ -160,7 +167,8 @@ Ver [`AUDIO_PLAYBACK.md`](AUDIO_PLAYBACK.md). Resumen Android:
 - `MainActivity` extiende `AudioServiceActivity` y registra `MediaBridge` en
   `configureFlutterEngine`.
 - `AudioService.init` configura el canal de notificación
-  `com.bloom.bloom.playback` y `androidStopForegroundOnPause: false`.
+  `com.bloom.bloom.playback`, `androidStopForegroundOnPause: false` y
+  `androidNotificationIcon: 'drawable/ic_stat_bloom'`.
 - `AndroidManifest.xml` declara permisos y componentes de `audio_service`.
 
 ## 9. Decisiones que añaden código nativo

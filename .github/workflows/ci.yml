@@ -40,6 +40,15 @@ jobs:
       - name: Instalar dependencias
         run: flutter pub get
 
+      - name: Generar recursos de marca
+        run: dart run tool/generate_brand_assets.dart
+
+      - name: Generar iconos de launcher
+        run: dart run flutter_launcher_icons
+
+      - name: Validar identidad gráfica
+        run: dart run tool/verify_brand_assets.dart
+
       - name: Generar código de Drift
         run: dart run build_runner build
 
