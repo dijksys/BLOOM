@@ -4,8 +4,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../app/app_theme.dart';
 import '../../../shared/widgets/song_tile.dart';
+import '../../../shared/widgets/bloom_floating_navigation.dart';
 import '../../player/domain/playback_state.dart';
 import '../../player/presentation/playback_actions.dart';
+import '../../player/presentation/player_providers.dart';
 import 'library_controller.dart';
 import 'library_empty_state.dart';
 import 'library_providers.dart';
@@ -20,6 +22,11 @@ class MusicPage extends ConsumerWidget {
     final songs = songsAsync.value ?? const [];
     final library = ref.watch(libraryControllerProvider);
     final controller = ref.read(libraryControllerProvider.notifier);
+    final hasTrack = ref.watch(hasTrackProvider);
+    final bottomPadding = BloomFloatingNavigationMetrics.contentBottomPadding(
+      context,
+      hasMiniPlayer: hasTrack,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -80,9 +87,12 @@ class MusicPage extends ConsumerWidget {
                   ),
                 )
               : songs.isEmpty
-              ? ListView(children: [LibraryEmptyState(library: library)])
+              ? ListView(
+                  padding: EdgeInsets.only(bottom: bottomPadding),
+                  children: [LibraryEmptyState(library: library)],
+                )
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPadding),
                   itemCount: songs.length,
                   itemBuilder: (context, index) {
                     final song = songs[index];

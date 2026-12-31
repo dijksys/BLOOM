@@ -6,10 +6,12 @@ import '../../../app/app_providers.dart';
 import '../../../app/app_router.dart';
 import '../../../app/app_theme.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/bloom_floating_navigation.dart';
 import '../../../shared/widgets/playlist_cover.dart';
 import '../../../shared/widgets/song_tile.dart';
 import '../../player/domain/playback_state.dart';
 import '../../player/presentation/playback_actions.dart';
+import '../../player/presentation/player_providers.dart';
 import '../../playlists/domain/playlist.dart';
 import '../domain/search_repository.dart';
 import 'search_controller.dart';
@@ -152,9 +154,14 @@ class _SearchResultsView extends ConsumerWidget {
     }
 
     final query = state.text.trim();
+    final hasTrack = ref.watch(hasTrackProvider);
+    final bottomPadding = BloomFloatingNavigationMetrics.contentBottomPadding(
+      context,
+      hasMiniPlayer: hasTrack,
+    );
     return ListView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      padding: EdgeInsets.fromLTRB(20, 0, 20, bottomPadding),
       children: [
         if (state.loading)
           const Padding(
@@ -316,9 +323,14 @@ class _RecentSearchesView extends ConsumerWidget {
       );
     }
 
+    final hasTrack = ref.watch(hasTrackProvider);
+    final bottomPadding = BloomFloatingNavigationMetrics.contentBottomPadding(
+      context,
+      hasMiniPlayer: hasTrack,
+    );
     return ListView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.fromLTRB(20, 0, 12, 16),
+      padding: EdgeInsets.fromLTRB(20, 0, 12, bottomPadding),
       children: [
         Row(
           children: [
@@ -413,16 +425,23 @@ class _RecentSearchesView extends ConsumerWidget {
 }
 
 /// Estado centrado y desplazable para alturas reducidas (teclado abierto).
-class _ScrollableState extends StatelessWidget {
+class _ScrollableState extends ConsumerWidget {
   const _ScrollableState({required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hasTrack = ref.watch(hasTrackProvider);
     return ListView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.only(top: 24),
+      padding: EdgeInsets.only(
+        top: 24,
+        bottom: BloomFloatingNavigationMetrics.contentBottomPadding(
+          context,
+          hasMiniPlayer: hasTrack,
+        ),
+      ),
       children: [child],
     );
   }

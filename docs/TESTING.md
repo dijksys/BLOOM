@@ -19,8 +19,8 @@ Resultado local con Flutter 3.50.4 / Dart 3.14.4:
 - `dart format --output=none --set-exit-if-changed .` → 0 archivos sin formatear.
 - `flutter analyze --fatal-infos` → **No issues found**.
 - `dart run tool/verify_brand_assets.dart` → **Identidad gráfica válida**.
-- `flutter test --coverage` → **120 pruebas, todas correctas** (cobertura de
-  líneas de `lcov.info`: ~56,3 %; incluye código generado y widgets no
+- `flutter test --coverage` → **131 pruebas, todas correctas** (cobertura de
+  líneas de `lcov.info`: ~54,3 %; incluye código generado y widgets no
   ejercitados en pruebas).
 - `flutter build apk --debug` → APK generada correctamente.
 
@@ -89,9 +89,13 @@ estados), en una superficie de 360×800 lógicos (Moto G34).
   permiso bloqueado con apertura de ajustes, concesión + escaneo real (10
   canciones, 8 en Inicio, sin elementos inventados en Más escuchadas),
   navegación entre las cinco secciones, Ver más → Música, reproductor compacto
-  ausente sin pista; área exterior de la navegación sin `ColoredBox` propio,
-  píldoras y reproductor compacto con superficie blanca de 64 dp, 16 dp entre
-  compacto y píldoras y 14 dp entre píldoras.
+  ausente sin pista; overlay flotante sin fondo exterior con el contenido
+  ocupando toda la altura, exactamente dos `BackdropFilter` (uno por píldora,
+  dentro de `ClipRRect` y nunca sobre el contenido o el Scaffold), píldoras
+  translúcidas (~92 % blanco) de 64 dp con radio 32, mini reproductor blanco
+  opaco de 64 dp, 16 dp compacto–píldoras y 14 dp entre píldoras; contenido
+  desplazándose por detrás de las píldoras y última fila completamente visible
+  por encima de ellas al final del scroll.
 - **Reproductor**: reproducir desde Música actualiza el compacto (cola, origen,
   pausa y siguiente), cambios externos del motor actualizan la interfaz,
   reproductor completo (título, artista, técnica, tiempos, pausa/play, siguiente/
@@ -100,8 +104,13 @@ estados), en una superficie de 360×800 lógicos (Moto G34).
   pista; composición vertical compacta a 360×800 (técnica centrada con
   `TextAlign.center`, tiempos a izquierda/derecha, controles con
   `ValueKey('player-controls')` a ≤ 28 dp de la técnica y sin pegarse al borde
-  inferior, orden de controles y callbacks intactos) y adaptación con scroll a
-  una pantalla baja de 360×500 sin desbordamientos.
+  inferior, orden de controles y callbacks intactos); tarjeta independiente
+  (`player-card`, fondo `#F5F5F5`, radio 26) con navegación flotante visible y
+  fuera de la tarjeta, separación tarjeta–navegación de 16–24 dp, navegación a
+  Música desde el reproductor que cierra la ruta conservando pista, cola y
+  llamadas al motor; adaptación sin desbordes a 320×720 y con scroll a una
+  pantalla baja de 360×500 manteniendo la navegación visible; estado vacío con
+  tarjeta y navegación.
 - **Playlists**: flujo completo crear → abrir → añadir (sin duplicar) → reproducir
   en orden → empezar por una canción → quitar → renombrar → eliminar; nombre
   vacío con error; límite de dos fijadas con aviso y sin desfijar en silencio;
@@ -136,6 +145,29 @@ estados), en una superficie de 360×800 lógicos (Moto G34).
   recursos locales referenciados por el README existentes.
 - Comprueba además que `BLOOM.png`, `bloom_logo_original.png` y
   `bloom_logo.png` comparten el SHA-256 esperado.
+
+### 2.5 Notificación multimedia (`test/unit/notification_controls_test.dart`)
+
+- **Controles publicados:** cinco controles en orden (anterior, aleatorio
+  personalizado `bloom.toggleShuffle`, reproducir/pausar, repetición
+  personalizada `bloom.cycleRepeat`, siguiente), nombres e iconos estables y
+  etiquetas en español; los iconos cambian según el estado real (shuffle
+  activado/desactivado, repetición desactivada/toda la cola/una canción) y
+  `play`/`pause` según `playing`.
+- **Vista compacta:** índices `[0, 2, 4]` en API 33+ y fallback `[0, 1, 2]` en
+  API < 33.
+- **Despacho de acciones:** `dispatchAction` enruta aleatorio y repetición a
+  los callbacks del handler y delega acciones desconocidas en la clase base.
+- **Handler real con `AudioPlayer` y SQLite en memoria:**
+  - Aleatorio: activar/desactivar desde `customAction('bloom.toggleShuffle')`
+    actualiza `handler.state` y emite por `stateStream` (lo que consume
+    Flutter), persiste en `app_preferences`, publica
+    `AudioServiceShuffleMode.all/none` y actualiza icono/etiqueta del control.
+  - Repetición: ciclo desactivada → toda la cola → una canción → desactivada
+    mediante `customAction('bloom.cycleRepeat')`, con persistencia, emisión a
+    Flutter, `AudioServiceRepeatMode` e icono/etiqueta correctos en cada paso.
+  - Acción desconocida: no altera el estado.
+  - Android < 13: el estado publicado usa índices compactos compatibles.
 
 ## 3. Pruebas físicas en Moto G34 5G
 
@@ -372,4 +404,56 @@ canciones, 3 playlists, historial y preferencias).
 - **Datos:** tras la actualización se mantuvieron 17 canciones, 3 playlists y
   el historial; la reproducción en segundo plano siguió activa durante las
   pruebas.
+
+### 3.9 Verificación física de la tercera iteración (notificación, floating pills y full player)
+
+Realizada sobre el Moto G34 5G (Android 15 / API 35) con `adb install -r` sin
+`pm clear` ni desinstalación; se conservaron 17 canciones, 3 playlists y el
+historial existente.
+
+- **Floating Pill UI:** capturas en Inicio y Música muestran el contenido
+  pasando por detrás del overlay, las píldoras translúcidas con desenfoque
+  sutil y el mini reproductor blanco opaco; el overlay no tiene panel de fondo.
+  En Música, tras desplazar hasta el final, la última fila («Treinta Segundos»)
+  queda completamente visible por encima del mini reproductor. En Buscar, al
+  abrir el teclado el overlay desaparece y el contenido ocupa el espacio; las
+  píldoras vuelven al cerrarlo. Navegación entre Inicio, Música, Playlists,
+  Buscar y Ajustes comprobada sin cambios funcionales.
+- **Full Player:** captura de la tarjeta `#F5F5F5` con radio 26, encabezado
+  «REPRODUCIENDO», portada, título, artista, slider con tiempos, técnica
+  centrada (`Opus · 19 kbps`) y controles dentro de la tarjeta; debajo, con
+  separación, las dos píldoras flotantes. En el dispositivo se comprobaron
+  pausa/play (`PAUSED`/`PLAYING`), siguiente/anterior, repetición
+  (`one → off → all`) y aleatorio (`true → false → true`) con persistencia en
+  `app_preferences`, y la sincronización de la tarjeta al cambiar de pista
+  desde la notificación. Al pulsar Música en la navegación del reproductor
+  completo, la ruta se cierra y AppShell muestra la pestaña Música con la misma
+  pista reproduciéndose y el mini reproductor actualizado.
+- **Notificación:** en la tarjeta multimedia expandida de Android 15 se ven la
+  marca de BLOOM como icono pequeño, la portada cuando existe, título, artista,
+  botón grande de reproducir/pausar, barra de progreso y los controles de
+  anterior, siguiente, aleatorio y repetición; el selector nativo de salida de
+  Android aparece como «Este teléfono» y no fue sustituido. La disposición real
+  la decide System UI (los controles personalizados quedan al final de la fila
+  inferior y play/pausa como botón principal), no la vista compacta de tres
+  botones.
+- **Acciones personalizadas desde la notificación (tocadas en pantalla):**
+  - Aleatorio: `true → false → true`, persistido en `app_preferences` y
+    reflejado en `PlaybackState` (`shuffleMode` y etiqueta/icono
+    `Aleatorio desactivado/activado`).
+  - Repetición: `one → off → all → one`, persistido y reflejado en
+    `PlaybackState` (`repeatMode` y `Repetir una canción`/`Repetición
+    desactivada`/`Repetir toda la cola` con su icono).
+  - Sincronización con la app: tras pulsar aleatorio y repetición en la
+    notificación, el reproductor completo mostró los mismos estados (punto
+    activo e icono de repetir una canción). A la inversa, al cambiar
+    aleatorio/repetición desde el reproductor completo, el estado publicado a
+    AudioService mostró las nuevas etiquetas e iconos.
+  - Al cambiar de pista (avance automático/notificación), la tarjeta del
+    reproductor completo y el mini reproductor mostraron la nueva pista.
+- **Pantalla apagada:** con `KEYCODE_POWER` (`mWakefulness=Asleep`) la sesión
+  sigue `PLAYING` y la posición avanza (24,8 s → 30,8 s en 6 s); los controles
+  personalizados permanecen en `PlaybackState`. No se probó la interacción
+  táctil sobre la pantalla de bloqueo porque el dispositivo no tiene bloqueo
+  con PIN configurado.
 

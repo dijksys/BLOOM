@@ -7,6 +7,7 @@ import '../../../app/app_tabs.dart';
 import '../../../app/app_theme.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../shared/widgets/artwork.dart';
+import '../../../shared/widgets/bloom_floating_navigation.dart';
 import '../../../shared/widgets/playlist_cover.dart';
 import '../../../shared/widgets/song_tile.dart';
 import '../../music_library/presentation/library_controller.dart';
@@ -15,6 +16,7 @@ import '../../music_library/presentation/library_empty_state.dart';
 import '../../playlists/domain/playlist.dart';
 import '../../player/domain/playback_state.dart';
 import '../../player/presentation/playback_actions.dart';
+import '../../player/presentation/player_providers.dart';
 import '../domain/home_repository.dart';
 import 'home_providers.dart';
 
@@ -29,9 +31,14 @@ class HomePage extends ConsumerWidget {
     final topItems = ref.watch(topPlayedProvider).value ?? const <TopItem>[];
     final songs = ref.watch(homeSongsProvider).value ?? const [];
     final library = ref.watch(libraryControllerProvider);
+    final hasTrack = ref.watch(hasTrackProvider);
+    final bottomPadding = BloomFloatingNavigationMetrics.contentBottomPadding(
+      context,
+      hasMiniPlayer: hasTrack,
+    );
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+      padding: EdgeInsets.fromLTRB(20, 20, 20, bottomPadding),
       children: [
         Text(
           'Inicio',

@@ -95,17 +95,42 @@ Dependencias entre funcionalidades (siempre hacia contratos):
 - `PlaybackNotifier` refleja el `Stream<PlaybackState>` del controlador; toda
   la interfaz lee el mismo estado.
 
-## 4. Navegación
+## 4. Navegación y overlay flotante
 
-- `AppShell` contiene un `IndexedStack` con las cinco secciones para conservar
-  el estado y la posición de scroll al cambiar de pestaña.
-- La barra inferior se compone de dos píldoras independientes: navegación
-  principal (Inicio, Música, Playlists, Buscar) y Ajustes.
-- El reproductor compacto (`MiniPlayer`) se coloca encima de las píldoras con
-  16 dp de separación; el contenido vive en una columna con `Expanded`, por lo
-  que nunca queda oculto tras la barra.
-- Cuando el teclado está abierto (`MediaQuery.viewInsetsOf(context).bottom > 0`)
-  la barra inferior se oculta temporalmente para liberar espacio.
+- `AppShell` contiene un `Stack`:
+  - `Positioned.fill → SafeArea → IndexedStack` con las cinco secciones; el
+    contenido ocupa toda la pantalla y conserva estado y scroll entre pestañas.
+  - `Positioned(bottom) → SafeArea → Padding → Column` con el `MiniPlayer` (si
+    hay pista) y `BloomFloatingNavigation`. El overlay no pinta ningún fondo
+    exterior: entre las píldoras se ve el contenido que pasa por detrás.
+- `BloomFloatingNavigation` (`lib/shared/widgets/bloom_floating_navigation.dart`)
+  es el componente compartido por `AppShell` y `FullPlayerPage`: píldora
+  principal (Inicio, Música, Playlists, Buscar) y píldora circular de Ajustes
+  (64 dp de alto, 64 dp de ancho, separación de 14 dp). Actualiza
+  `selectedTabProvider` y admite un callback `onTabSelected`.
+- Cada píldora usa `BloomFloatingSurface`: `ClipRRect` + `BackdropFilter`
+  (sigma 10) + fondo blanco translúcido (~92 % de opacidad), borde fino y
+  sombra discreta. El desenfoque se aplica solo dentro de cada superficie,
+  nunca a toda la barra ni al Scaffold. El `MiniPlayer` conserva su fondo
+  blanco opaco y su altura de 64 dp, con 16 dp de separación respecto a las
+  píldoras.
+- `BloomFloatingNavigationMetrics` centraliza las medidas del overlay y calcula
+  el padding inferior que reservan las listas desplazables (Home, Música,
+  Playlists, Buscar y Ajustes) para que la última fila pueda quedar por encima
+  de las píldoras.
+- Con el teclado abierto (`MediaQuery.viewInsetsOf(context).bottom > 0`) el
+  overlay se oculta y vuelve a aparecer al cerrarlo.
+- `FullPlayerPage` usa dos bloques independientes: `PlayerCard`
+  (`player_widgets/player_card.dart`: encabezado REPRODUCIENDO, portada,
+  título/artista, slider, tiempos, técnica centrada y controles con scroll
+  interno adaptable) y, debajo con 20 dp de separación, la misma
+  `BloomFloatingNavigation`. Al elegir una pestaña desde el reproductor
+  completo se actualiza `selectedTabProvider` y se cierra la ruta, volviendo a
+  `AppShell` con la reproducción intacta. Sin pista, la tarjeta muestra el
+  estado vacío y la navegación sigue visible.
+- El reproductor compacto, el reproductor completo, la notificación y Ajustes
+  consumen el mismo `playbackStateProvider`/`playbackControllerProvider`; no
+  existe estado paralelo de reproducción, cola, repetición o aleatorio.
 - Rutas con `Navigator` y `onGenerateAppRoute`:
   - `/player` (pantalla completa, `fullscreenDialog`),
   - `/playlist` (argumento `int` id),
@@ -143,6 +168,8 @@ Consultas reactivas Drift (watch) ──► providers ──► widgets
 | Popularidad en `PopularityService` puro + consultas SQL reales | Orden determinista y testeable; nunca datos aleatorios. |
 | Historial y preferencias en SQLite | Requisito de persistencia local; no se usa almacenamiento clave-valor del sistema como base de datos. |
 | Bloqueo de recarga de cola (`_loadingQueue`) | `just_audio` emite índices transitorios al reemplazar la cola; se ignoran para no cerrar sesiones ni persistir pistas erróneas. |
+| `BloomNotificationControls` + `customAction` en el handler | Los controles personalizados de la notificación (aleatorio y repetición) se construyen en un único lugar y delegan en `toggleShuffle()`/`cycleRepeat()` del mismo handler; sin lógica duplicada. |
+| Overlay flotante con `Stack` y `BackdropFilter` por píldora | Permite que el contenido pase por detrás de las píldoras sin pintar un panel inferior; el desenfoque se limita a cada superficie para no afectar al rendimiento del scroll. |
 | Publicación de estado al sistema limitada a ~2 Hz para posición | Evita descartes de notificaciones por rate limit de Android; los cambios de estado se publican de inmediato. |
 | Portada cacheada por `songId + modifiedAt` | Si el archivo cambia, la carátula se vuelve a extraer; si no, se reutiliza la caché nativa. |
 | `material_ui` en lugar de `flutter/material.dart` | Flutter 3.50 marca `package:flutter/material.dart` como deprecado. |

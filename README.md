@@ -58,10 +58,10 @@ reproducción en segundo plano.
 | **Playlists** | Crear, renombrar, eliminar, añadir/quitar canciones, reproducir en el orden definido, portada compuesta (hasta 4 portadas) y fijar playlists. Máximo **dos** fijadas, garantizado por una transacción en la capa de datos; la tercera se rechaza con un aviso claro y nunca se desfija nada en silencio. |
 | **Buscar** | Búsqueda local de canciones (título, artista, álbum) y playlists con *debounce* de 300 ms, historial persistente en SQLite (sin vacías ni duplicados consecutivos), recuperación, borrado individual y limpieza total. |
 | **Ajustes** | Tres secciones: **Biblioteca musical** (estado del permiso de audio, explorar nuevamente, última actualización y canciones indexadas), **Historial** (cantidad de búsquedas y limpieza del historial) y **Aplicación** (logo, nombre, versión instalada y descripción). La repetición y la reproducción aleatoria se controlan desde el reproductor a pantalla completa. |
-| **Reproductor completo** | Portada (con sustitución neutral de BLOOM si no hay arte real), título, artista, barra de progreso interactiva con tiempos, información técnica verificada y controles: repetir, anterior, reproducir/pausar, siguiente, aleatorio. |
+| **Reproductor completo** | Tarjeta independiente (`#F5F5F5`, esquinas redondeadas) con encabezado **REPRODUCIENDO**, portada (con sustitución neutral de BLOOM si no hay arte real), título, artista, barra de progreso interactiva con tiempos, información técnica verificada y controles: repetir, anterior, reproducir/pausar, siguiente, aleatorio. Debajo, separada, la misma navegación flotante global de BLOOM. |
 | **Reproductor compacto** | Píldora de 64 dp encima de la navegación, con portada, título, artista, pausa/play y siguiente; tocarla abre el reproductor completo; se oculta si no hay pista seleccionada. |
-| **Navegación** | Dos píldoras independientes: Inicio / Música / Playlists / Buscar y Ajustes, sin etiquetas de texto, con estado seleccionado discreto (icono negro + punto). |
-| **Segundo plano** | Servicio en primer plano de tipo `mediaPlayback` vía `audio_service`, notificación multimedia con portada, título, artista y controles, reproducción con pantalla apagada, en otras apps y tras retirar BLOOM de recientes. |
+| **Navegación** | Overlay flotante transparente sobre el contenido con dos píldoras independientes: Inicio / Música / Playlists / Buscar y Ajustes, sin etiquetas de texto, con estado seleccionado discreto (icono negro + punto), superficie blanca translúcida con desenfoque sutil individual y sombra discreta. El contenido se desplaza por detrás y las listas reservan espacio inferior para que la última fila quede visible. |
+| **Segundo plano** | Servicio en primer plano de tipo `mediaPlayback` vía `audio_service`, notificación multimedia con portada, título, artista, progreso y cinco controles (anterior, aleatorio, reproducir/pausar, repetición, siguiente) sincronizados con la app; selector de salida nativo de Android; reproducción con pantalla apagada, en otras apps y tras retirar BLOOM de recientes. |
 
 ---
 
@@ -363,7 +363,7 @@ flutter analyze --fatal-infos
 flutter test --coverage
 ```
 
-La suite cubre tres niveles (120 pruebas automatizadas):
+La suite cubre tres niveles (131 pruebas automatizadas):
 
 - **Unitarias:** popularidad y límites, umbral de reproducción válida (una vez
   por sesión, canciones cortas, configurable), formatos técnicos sin valores

@@ -44,6 +44,7 @@ class MediaBridge(
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "checkPermission" -> result.success(if (isGranted()) "granted" else "denied")
+            "androidSdkInt" -> result.success(Build.VERSION.SDK_INT)
             "requestPermission" -> requestPermission(result)
             "openAppSettings" -> {
                 openAppSettings()

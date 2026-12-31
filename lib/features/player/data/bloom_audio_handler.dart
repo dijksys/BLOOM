@@ -10,7 +10,6 @@ import 'package:audio_service/audio_service.dart'
         AudioProcessingState,
         BaseAudioHandler,
         MediaAction,
-        MediaControl,
         MediaItem,
         QueueHandler,
         SeekHandler;
@@ -25,6 +24,7 @@ import '../domain/playback_state.dart';
 import '../domain/playback_stats_recorder.dart';
 import '../domain/playback_tracker.dart';
 import '../domain/queue_order.dart';
+import 'notification_controls.dart';
 import '../../music_library/domain/song.dart';
 
 /// Sesión de escucha en curso para una pista.
@@ -58,13 +58,15 @@ class BloomAudioHandler extends BaseAudioHandler
     required ArtworkProvider artworkProvider,
     PlaybackTrackerConfig trackerConfig = const PlaybackTrackerConfig(),
     Random? random,
+    int? androidSdkInt,
   }) : _player = player,
        _preferences = preferences,
        _stats = stats,
        _loader = trackLoader,
        _artwork = artworkProvider,
        _trackerConfig = trackerConfig,
-       _random = random ?? Random() {
+       _random = random ?? Random(),
+       _androidSdkInt = androidSdkInt {
     _bindPlayer();
   }
 
@@ -75,6 +77,7 @@ class BloomAudioHandler extends BaseAudioHandler
   final ArtworkProvider _artwork;
   final PlaybackTrackerConfig _trackerConfig;
   final Random _random;
+  final int? _androidSdkInt;
 
   final StreamController<PlaybackState> _stateController =
       StreamController<PlaybackState>.broadcast();
@@ -348,6 +351,19 @@ class BloomAudioHandler extends BaseAudioHandler
     await _seekToIndex(index);
   }
 
+  /// Acciones personalizadas de la notificación (aleatorio y repetición).
+  /// Delegan en los mismos métodos que usa la interfaz Flutter para que
+  /// notificación, reproductor y preferencias compartan un único estado.
+  @override
+  Future<dynamic> customAction(String name, [Map<String, dynamic>? extras]) {
+    return BloomNotificationControls.dispatchAction(
+      name,
+      toggleShuffle: toggleShuffle,
+      cycleRepeat: cycleRepeat,
+      fallback: () => super.customAction(name, extras),
+    );
+  }
+
   @override
   Future<void> setRepeatMode(AudioServiceRepeatMode repeatMode) {
     return setRepeat(switch (repeatMode) {
@@ -607,13 +623,14 @@ class BloomAudioHandler extends BaseAudioHandler
     };
     playbackState.add(
       audio_service.PlaybackState(
-        controls: [
-          MediaControl.skipToPrevious,
-          if (state.playing) MediaControl.pause else MediaControl.play,
-          MediaControl.skipToNext,
-        ],
+        controls: BloomNotificationControls.build(
+          playing: state.playing,
+          shuffleEnabled: state.shuffleEnabled,
+          repeatMode: state.repeatMode,
+        ),
         systemActions: const {MediaAction.seek},
-        androidCompactActionIndices: const [0, 1, 2],
+        androidCompactActionIndices:
+            BloomNotificationControls.compactIndicesForSdk(_androidSdkInt),
         processingState: processingState,
         playing: state.playing,
         updatePosition: state.position,

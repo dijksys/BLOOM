@@ -105,10 +105,34 @@ mensaje de error.
 
 ## 7. Notificación y controles del sistema
 
-- `audio_service` recibe `playbackState` con controles
-  `[skipToPrevious, play/pause, skipToNext]`, `systemActions: {seek}`,
-  `androidCompactActionIndices: [0, 1, 2]`, estado de procesamiento, posición,
-  cola, repetición y aleatorio.
+- `audio_service` recibe `playbackState` con **cinco controles** construidos por
+  `BloomNotificationControls.build(...)` en este orden:
+  1. Anterior (`MediaControl.skipToPrevious`).
+  2. Aleatorio (`MediaControl.custom`, nombre `bloom.toggleShuffle`).
+  3. Reproducir/Pausar (`MediaControl.play` / `MediaControl.pause`).
+  4. Repetición (`MediaControl.custom`, nombre `bloom.cycleRepeat`).
+  5. Siguiente (`MediaControl.skipToNext`).
+- `androidCompactActionIndices` es `[0, 2, 4]` (anterior, reproducir/pausar,
+  siguiente) en Android 13+ (API 33+). En Android 12L y anteriores se usa
+  `[0, 1, 2]` porque audio_service solo añade a la notificación los controles
+  nativos; unos índices 0/2/4 desbordarían las acciones nativas. El nivel de
+  API se obtiene una vez por el canal `com.bloom.bloom/media` (`androidSdkInt`).
+- **Acciones personalizadas** (`BloomAudioHandler.customAction`):
+  - `bloom.toggleShuffle` → `toggleShuffle()`.
+  - `bloom.cycleRepeat` → `cycleRepeat()`.
+  - Cualquier otro nombre se delega en `super.customAction`.
+  Ambos métodos son los mismos que usa la interfaz Flutter: actualizan el
+  estado en memoria, la cola efectiva si procede (conservando pista y
+  posición), persisten la preferencia en `app_preferences`, emiten
+  `PlaybackState` a Flutter y publican el nuevo estado a audio_service. No hay
+  estado local en la notificación ni lógica duplicada.
+- **Iconos de acción** (vectoriales blancos, 24 dp, fondo transparente, sin
+  contenedor): `drawable/ic_bloom_shuffle`, `drawable/ic_bloom_shuffle_on`
+  (con punto de activo), `drawable/ic_bloom_repeat` (desactivada),
+  `drawable/ic_bloom_repeat_on` (toda la cola) e
+  `drawable/ic_bloom_repeat_one` (una canción). El icono y la etiqueta se
+  eligen según el estado real: `Aleatorio desactivado` / `Aleatorio activado` y
+  `Repetición desactivada` / `Repetir toda la cola` / `Repetir una canción`.
 - `mediaItem` se actualiza en cada cambio de pista con título, artista, álbum,
   duración y `artUri` cuando existe portada (`file://` de la caché nativa).
 - La cola (`queue`) se publica al cargar/reordenar para que el sistema muestre
@@ -119,7 +143,22 @@ mensaje de error.
   `NotificationService: Package enqueue rate` antes de aplicar el límite).
 - La notificación usa `MediaStyle` del sistema (Android decide el aspecto
   final). Con portada embebida, el sistema la muestra como fondo/arte de la
-  tarjeta multimedia.
+  tarjeta multimedia. El encabezado visible de la tarjeta multimedia
+  (`REPRODUCIENDO` en la app) está controlado por Android System UI en la
+  notificación; BLOOM no lo fuerza ni lo introduce en el título/artista.
+- **Selector de salida nativo:** no se sustituye la sesión multimedia ni se
+  añade un botón falso. Android muestra su selector de salida (en el Moto G34
+  con Android 15 y locale es-ES aparece como «Este teléfono»), que sigue siendo
+  el control nativo de enrutamiento para altavoz, auriculares Bluetooth, etc.
+- **Vista compacta/expandida y limitaciones de System UI:** Android 13+
+  construye la tarjeta multimedia a partir de `PlaybackState` y sus acciones
+  personalizadas; el fabricante decide la disposición final. En el Moto G34
+  (Android 15) la tarjeta muestra el botón grande de reproducir/pausar, los
+  controles anterior/siguiente junto a la barra de progreso y aleatorio/
+  repetición al final; los cinco controles quedan visibles y funcionales. No se
+  observó una vista compacta separada con solo tres botones porque Android 15
+  usa la tarjeta multimedia del sistema. No se usan `RemoteViews` ni
+  `DecoratedMediaCustomViewStyle`.
 - **Icono pequeño de la notificación:** `AudioServiceConfig.androidNotificationIcon`
   se fija en `'drawable/ic_stat_bloom'` (marca blanca monocromática con fondo
   transparente, generada desde `BLOOM.png`). No se usa `mipmap/ic_launcher` ni

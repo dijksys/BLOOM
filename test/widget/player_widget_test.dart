@@ -1,3 +1,4 @@
+import 'package:bloom/app/app_theme.dart';
 import 'package:bloom/features/player/domain/playback_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -158,8 +159,24 @@ void main() {
         '3:00',
       );
 
-      // La navegación inferior no compite con el reproductor completo.
-      expect(find.byKey(const ValueKey('nav-home')), findsNothing);
+      // La tarjeta es independiente y la navegación global sigue visible.
+      expect(find.byKey(const ValueKey('player-card')), findsOneWidget);
+      for (final key in [
+        'nav-home',
+        'nav-music',
+        'nav-playlists',
+        'nav-search',
+        'nav-settings',
+      ]) {
+        expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+      }
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('player-card')),
+          matching: find.byKey(const ValueKey('nav-home')),
+        ),
+        findsNothing,
+      );
 
       // Pausar / reanudar.
       await tester.tap(find.byKey(const ValueKey('player-play-pause')));
@@ -318,12 +335,157 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.byKey(const ValueKey('player-controls')), findsOneWidget);
+      // La tarjeta se desplaza internamente; la navegación sigue visible.
+      expect(find.byKey(const ValueKey('player-card')), findsOneWidget);
+      for (final key in [
+        'nav-home',
+        'nav-music',
+        'nav-playlists',
+        'nav-search',
+        'nav-settings',
+      ]) {
+        expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+      }
 
       await tester.tap(find.byKey(const ValueKey('player-next')));
       await tester.pumpAndSettle();
       expect(harness.playback.state.currentTrack!.title, 'Pista 02');
     },
   );
+
+  testWidgets(
+    'reproductor completo: tarjeta y navegación separadas; navegar a Música cierra el reproductor',
+    (tester) async {
+      final harness = await pumpBloom(
+        tester,
+        songs: sampleScannedSongs(count: 3),
+      );
+      final songs = await harness.db.songsDao.getAvailableSongs();
+      await tester.tap(find.byKey(const ValueKey('nav-music')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('music-song-${songs.first.id}')));
+      await tester.pumpAndSettle();
+      final trackBefore = harness.playback.state.currentTrack;
+      final queueLength = harness.playback.state.queue.length;
+      final callsBefore = List<String>.of(harness.playback.calls);
+
+      await tester.tap(find.byKey(const ValueKey('mini-player')));
+      await tester.pumpAndSettle();
+
+      final card = find.byKey(const ValueKey('player-card'));
+      expect(card, findsOneWidget);
+      for (final key in [
+        'player-artwork',
+        'player-title',
+        'player-artist',
+        'player-slider',
+        'player-elapsed',
+        'player-duration',
+        'player-technical',
+        'player-controls',
+        'nav-home',
+        'nav-music',
+        'nav-playlists',
+        'nav-search',
+        'nav-settings',
+      ]) {
+        expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+      }
+      // La navegación no está dentro de la tarjeta del reproductor.
+      for (final key in [
+        'nav-home',
+        'nav-music',
+        'nav-playlists',
+        'nav-search',
+        'nav-settings',
+      ]) {
+        expect(
+          find.descendant(of: card, matching: find.byKey(ValueKey(key))),
+          findsNothing,
+          reason: key,
+        );
+      }
+
+      // Tarjeta con superficie propia y esquinas redondeadas.
+      final cardContainer = tester.widget<Container>(card);
+      final cardDecoration = cardContainer.decoration! as BoxDecoration;
+      expect(cardDecoration.color, BloomColors.subtle);
+      expect(cardDecoration.borderRadius, BorderRadius.circular(26));
+
+      // Separación entre tarjeta y navegación: 16–24 dp.
+      final cardRect = tester.getRect(card);
+      final navTop = tester.getRect(find.byKey(const ValueKey('nav-home'))).top;
+      expect(navTop - cardRect.bottom, inInclusiveRange(16, 24));
+
+      // Elegir Música desde la navegación del reproductor completo:
+      // actualiza la pestaña, cierra la ruta y mantiene la reproducción.
+      await tester.tap(find.byKey(const ValueKey('nav-music')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('player-card')), findsNothing);
+      expect(find.byKey(const ValueKey('music-refresh')), findsOneWidget);
+      expect(find.byKey(const ValueKey('nav-home')), findsOneWidget);
+      expect(harness.playback.state.currentTrack, same(trackBefore));
+      expect(harness.playback.state.queue.length, queueLength);
+      expect(harness.playback.calls, callsBefore);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('mini-player')),
+          matching: find.text(trackBefore!.title),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('reproductor completo cabe en 320x720 sin desbordes', (
+    tester,
+  ) async {
+    final harness = await pumpBloom(
+      tester,
+      songs: sampleScannedSongs(count: 2),
+    );
+    final songs = await harness.db.songsDao.getAvailableSongs();
+    await tester.tap(find.byKey(const ValueKey('nav-music')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('music-song-${songs.first.id}')));
+    await tester.pumpAndSettle();
+
+    // 320 x 720 dp lógicos.
+    tester.view.physicalSize = const Size(640, 1440);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mini-player')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final card = find.byKey(const ValueKey('player-card'));
+    expect(card, findsOneWidget);
+    for (final key in [
+      'nav-home',
+      'nav-music',
+      'nav-playlists',
+      'nav-search',
+      'nav-settings',
+    ]) {
+      expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+    }
+    final cardRect = tester.getRect(card);
+    final controlsRect = tester.getRect(
+      find.byKey(const ValueKey('player-controls')),
+    );
+    expect(controlsRect.bottom, lessThanOrEqualTo(cardRect.bottom));
+    final navTop = tester.getRect(find.byKey(const ValueKey('nav-home'))).top;
+    expect(navTop - cardRect.bottom, inInclusiveRange(16, 24));
+    // La portada se adapta al ancho útil (70–90 % del interior de la tarjeta).
+    final artworkWidth = tester
+        .getSize(find.byKey(const ValueKey('player-artwork')))
+        .width;
+    final innerWidth = cardRect.width - 36; // padding interior 18 * 2
+    expect(
+      artworkWidth,
+      inInclusiveRange(innerWidth * 0.70, innerWidth * 0.90),
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('muestra solo metadatos técnicos reales disponibles', (
     tester,
@@ -366,5 +528,15 @@ void main() {
 
     expect(find.text('Nada en reproducción'), findsOneWidget);
     expect(find.byKey(const ValueKey('player-title')), findsNothing);
+    expect(find.byKey(const ValueKey('player-card')), findsOneWidget);
+    for (final key in [
+      'nav-home',
+      'nav-music',
+      'nav-playlists',
+      'nav-search',
+      'nav-settings',
+    ]) {
+      expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+    }
   });
 }

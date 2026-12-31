@@ -35,3 +35,9 @@ final currentSongIdProvider = Provider<int?>((ref) {
 final isPlayingProvider = Provider<bool>((ref) {
   return ref.watch(playbackStateProvider.select((state) => state.playing));
 });
+
+/// Indica si hay una pista seleccionada (para el MiniPlayer y los márgenes
+/// inferiores de las pantallas).
+final hasTrackProvider = Provider<bool>((ref) {
+  return ref.watch(playbackStateProvider.select((state) => state.hasTrack));
+});

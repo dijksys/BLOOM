@@ -5,7 +5,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../app/app_router.dart';
 import '../../../app/app_theme.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/bloom_floating_navigation.dart';
 import '../../../shared/widgets/playlist_cover.dart';
+import '../../player/presentation/player_providers.dart';
 import '../domain/playlist.dart';
 import 'playlist_dialogs.dart';
 import 'playlist_providers.dart';
@@ -19,6 +21,11 @@ class PlaylistsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final playlists = ref.watch(playlistsProvider).value ?? const <Playlist>[];
+    final hasTrack = ref.watch(hasTrackProvider);
+    final bottomPadding = BloomFloatingNavigationMetrics.contentBottomPadding(
+      context,
+      hasMiniPlayer: hasTrack,
+    );
 
     Future<void> handleAction(_PlaylistAction action, Playlist playlist) async {
       switch (action) {
@@ -102,6 +109,7 @@ class PlaylistsPage extends ConsumerWidget {
           child: playlists.isEmpty
               ? Builder(
                   builder: (context) => ListView(
+                    padding: EdgeInsets.only(bottom: bottomPadding),
                     children: [
                       EmptyState(
                         icon: LucideIcons.listMusic,
@@ -116,7 +124,7 @@ class PlaylistsPage extends ConsumerWidget {
                   ),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 8, 16),
+                  padding: EdgeInsets.fromLTRB(16, 4, 8, bottomPadding),
                   itemCount: playlists.length,
                   itemBuilder: (context, index) {
                     final playlist = playlists[index];

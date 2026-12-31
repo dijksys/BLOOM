@@ -5,10 +5,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../app/app_providers.dart';
 import '../../../app/app_theme.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../shared/widgets/bloom_floating_navigation.dart';
 import '../../home/presentation/home_providers.dart';
 import '../../../platform/android/audio_library/device_audio_library.dart';
 import '../../music_library/presentation/library_controller.dart';
 import '../../player/presentation/playback_actions.dart';
+import '../../player/presentation/player_providers.dart';
 import '../../search/domain/search_repository.dart';
 import '../../search/presentation/search_controller.dart';
 import 'settings_providers.dart';
@@ -23,6 +25,11 @@ class SettingsPage extends ConsumerWidget {
     final overview = ref.watch(homeOverviewProvider).value;
     final historyCount = ref.watch(searchHistoryProvider).value?.length ?? 0;
     final version = ref.watch(packageInfoProvider).value;
+    final hasTrack = ref.watch(hasTrackProvider);
+    final bottomPadding = BloomFloatingNavigationMetrics.contentBottomPadding(
+      context,
+      hasMiniPlayer: hasTrack,
+    );
     final libraryController = ref.read(libraryControllerProvider.notifier);
     final historyRepository = ref.read(searchRepositoryProvider);
 
@@ -32,7 +39,7 @@ class SettingsPage extends ConsumerWidget {
         : '${version.version} (${version.buildNumber})';
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+      padding: EdgeInsets.fromLTRB(20, 20, 20, bottomPadding),
       children: [
         Text(
           'Ajustes',

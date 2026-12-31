@@ -19,13 +19,21 @@ Future<void> main() async {
   final database = BloomDatabase.defaults();
   final preferences = DriftPreferencesRepository(database);
   final songs = DriftMusicLibraryRepository(database);
-  final artwork = AndroidDeviceAudioLibrary(MediaChannel());
+  final mediaChannel = MediaChannel();
+  final artwork = AndroidDeviceAudioLibrary(mediaChannel);
+  int? androidSdkInt;
+  try {
+    androidSdkInt = await mediaChannel.androidSdkInt();
+  } catch (_) {
+    androidSdkInt = null;
+  }
 
   final playback = await initializeAudioPlayback(
     database: database,
     preferences: preferences,
     songs: songs,
     artworkProvider: artwork,
+    androidSdkInt: androidSdkInt,
   );
   try {
     await playback.initialize();

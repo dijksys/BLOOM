@@ -17,6 +17,7 @@ Future<BloomAudioHandler> initializeAudioPlayback({
   required MusicLibraryRepository songs,
   required ArtworkProvider artworkProvider,
   AudioPlayer? player,
+  int? androidSdkInt,
 }) async {
   final handler = BloomAudioHandler(
     player: player ?? AudioPlayer(),
@@ -24,6 +25,7 @@ Future<BloomAudioHandler> initializeAudioPlayback({
     stats: DriftPlaybackStatsRecorder(database),
     trackLoader: RepositoryPlaybackTrackLoader(songs),
     artworkProvider: artworkProvider,
+    androidSdkInt: androidSdkInt,
   );
 
   return AudioService.init<BloomAudioHandler>(

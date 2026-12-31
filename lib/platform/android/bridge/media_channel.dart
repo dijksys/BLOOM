@@ -20,6 +20,10 @@ class MediaChannel {
   Future<void> openAppSettings() =>
       _channel.invokeMethod<void>('openAppSettings');
 
+  /// Nivel de API de Android (para adaptar la vista compacta de la
+  /// notificación en versiones anteriores a Android 13).
+  Future<int?> androidSdkInt() => _channel.invokeMethod<int>('androidSdkInt');
+
   Future<List<Map<String, Object?>>> scanAudio() async {
     final result = await _channel.invokeListMethod<Map<Object?, Object?>>(
       'scanAudio',
