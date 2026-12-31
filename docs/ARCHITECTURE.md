@@ -1,0 +1,164 @@
+# Arquitectura de BLOOM
+
+## 1. Visión general
+
+BLOOM es un **monolito modular por funcionalidades**. Todo el código de
+aplicación es Dart (Flutter); Kotlin se limita a la integración con Android que
+Dart no puede resolver con fiabilidad (permisos, `MediaStore`, metadatos
+técnicos y portadas embebidas). No hay microservicios, backend ni procesos
+externos.
+
+```
+lib/
+  main.dart                  Arranque: DB, audio_service, ProviderScope
+  app/
+    bloom_app.dart           MaterialApp, tema, rutas
+    app_shell.dart           Contenido + reproductor compacto + 2 píldoras
+    app_router.dart          Rutas: reproductor, detalle de playlist, añadir canciones
+    app_theme.dart           Paleta, tipografía Inter, estilos Material
+    app_providers.dart       Proveedores base (DB, repositorios, plataforma)
+    app_initializer.dart     Inicialización de audio_service + handler
+    app_tabs.dart            Pestaña seleccionada
+  core/
+    constants/app_constants.dart
+    errors/app_exceptions.dart
+    utils/formatters.dart
+  database/
+    bloom_database.dart      @DriftDatabase, schemaVersion, migración
+    tables/tables.dart       Definición de tablas e índices
+    daos/                    SongsDao, PlaylistsDao, SearchDao, PlaybackDao, PreferencesDao
+    migrations/bloom_migrations.dart
+  features/
+    home/                    domain/ (HomeRepository, PopularityService), data/, presentation/
+    music_library/           domain/ (Song, MusicLibraryRepository, AudioLibraryScanner), data/, presentation/
+    playlists/               domain/ (Playlist, PlaylistRepository), data/, presentation/
+    search/                  domain/ (SearchRepository), data/, presentation/
+    settings/                domain/ (PreferencesRepository), data/, presentation/
+    player/                  domain/ (PlaybackController, tracker, formatos, cola),
+                             data/ (BloomAudioHandler), presentation/
+  platform/
+    audio_technical_metadata_reader.dart
+    android/
+      bridge/media_channel.dart
+      audio_library/         AndroidDeviceAudioLibrary + contratos
+      metadata/              AndroidAudioTechnicalMetadataReader
+  shared/widgets/            Artwork, PlaylistCover, SongTile, EmptyState
+```
+
+## 2. Capas y reglas de dependencia
+
+1. **Presentación** (`presentation/`, `shared/widgets/`, `app/`):
+   widgets y proveedores de Riverpod. No contiene SQL ni llama a `just_audio`.
+   Usa entidades de dominio y contratos.
+2. **Dominio** (`domain/` de cada feature y `core/`): entidades, contratos de
+   repositorio, reglas puras (umbral de reproducción, clasificación de
+   popularidad, orden de cola, etiquetas de formato, validación de nombres).
+   No depende de Flutter ni de Drift.
+3. **Datos** (`data/`): repositorios Drift que implementan los contratos de
+   dominio y mapean filas a entidades. `BloomAudioHandler` implementa la
+   reproducción real.
+4. **Plataforma** (`platform/`, Kotlin en `android/`): acceso a Android.
+   `DeviceAudioLibrary` y `AudioTechnicalMetadataReader` son interfaces que
+   permiten cambiar de implementación sin tocar la interfaz.
+
+Dependencias entre funcionalidades (siempre hacia contratos):
+
+- `home` depende de `music_library` y `playlists` (entidades y repositorios).
+- `search` depende de `music_library` y `playlists`.
+- `player` depende de `music_library` (pista), `settings` (`PreferencesRepository`)
+  y `platform` (`ArtworkProvider`). Su presentación la consumen todas.
+- `music_library` depende de `settings` (`PreferencesRepository`) solo para
+  guardar la fecha del último escaneo.
+- `settings` usa `PlaybackController` a través de Riverpod para repetir y
+  aleatorio.
+
+## 3. Gestión de estado e inyección (Riverpod)
+
+- `app_providers.dart` expone proveedores base: base de datos, canal nativo,
+  biblioteca del dispositivo, lector de metadatos, portadas, repositorios y el
+  escáner. `databaseProvider` y `playbackControllerProvider` se sobrescriben en
+  `main` (instancia real) y en pruebas (base en memoria y reproductor simulado).
+- Cada funcionalidad declara sus proveedores derivados:
+  - `availableSongsProvider`, `availableSongCountProvider`,
+    `libraryControllerProvider` (permisos + escaneo).
+  - `homeOverviewProvider`, `topPlayedProvider`, `homeSongsProvider`.
+  - `playlistsProvider`, `playlistTracksProvider(id)`.
+  - `searchControllerProvider`, `searchHistoryProvider`.
+  - `playbackControllerProvider`, `playbackStateProvider` y selectores
+    `currentSongIdProvider` / `isPlayingProvider` para evitar reconstruir
+    listas en cada tick de posición.
+  - `packageInfoProvider`.
+- `LibraryController` (Notifier) coordina permisos y escaneo con estados
+  explícitos: permiso, escaneando, error, inicializado.
+- `SearchController` (Notifier) aplica debounce de 300 ms, descarta respuestas
+  obsoletas con un contador de peticiones y guarda la búsqueda en SQLite.
+- `PlaybackNotifier` refleja el `Stream<PlaybackState>` del controlador; toda
+  la interfaz lee el mismo estado.
+
+## 4. Navegación
+
+- `AppShell` contiene un `IndexedStack` con las cinco secciones para conservar
+  el estado y la posición de scroll al cambiar de pestaña.
+- La barra inferior se compone de dos píldoras independientes: navegación
+  principal (Inicio, Música, Playlists, Buscar) y Ajustes.
+- El reproductor compacto (`MiniPlayer`) se coloca encima de las píldoras con
+  16 dp de separación; el contenido vive en una columna con `Expanded`, por lo
+  que nunca queda oculto tras la barra.
+- Cuando el teclado está abierto (`MediaQuery.viewInsetsOf(context).bottom > 0`)
+  la barra inferior se oculta temporalmente para liberar espacio.
+- Rutas con `Navigator` y `onGenerateAppRoute`:
+  - `/player` (pantalla completa, `fullscreenDialog`),
+  - `/playlist` (argumento `int` id),
+  - `/playlist/add-songs` (argumento `int` id).
+- El botón atrás de Android cierra el reproductor o el detalle y vuelve a la
+  pestaña anterior del shell.
+
+## 5. Flujo de datos de la biblioteca
+
+```
+MediaStore.Audio (Kotlin)
+   │ scanAudio()
+   ▼
+AudioLibraryScanner ──► AudioTechnicalMetadataReader (solo nuevas/modificadas)
+   │                      AudioMetadataCache nativa para portadas
+   ▼
+MusicLibraryRepository.applyScan()  (transacción SQLite)
+   │
+   ├─ upsert por source_id conservando id/play_count/last_played_at
+   ├─ revinculación por huella si MediaStore cambió el _ID
+   └─ marcar is_available = 0 en las ausentes
+   │
+   ▼
+Consultas reactivas Drift (watch) ──► providers ──► widgets
+```
+
+## 6. Decisiones arquitectónicas destacadas
+
+| Decisión | Motivo |
+|---|---|
+| Un único `BloomAudioHandler` que implementa `AudioHandler` y `PlaybackController` | Evita duplicar lógica entre notificación, reproductor compacto y pantalla completa. |
+| Orden aleatorio propio (no `shuffleMode` de just_audio) | Permite exponer una cola efectiva coherente en la UI y conservar la pista actual al activar/desactivar. |
+| Repetición con `LoopMode` de just_audio (off/all/one) y pausa explícita al completar la cola | `just_audio` mantiene `playing = true` al completar; pausar deja el estado real y evita sesiones fantasma. |
+| Reproducción válida en `PlaybackSessionTracker` puro | Regla de dominio comprobable sin motor de audio y configurable. |
+| Popularidad en `PopularityService` puro + consultas SQL reales | Orden determinista y testeable; nunca datos aleatorios. |
+| Historial y preferencias en SQLite | Requisito de persistencia local; no se usa almacenamiento clave-valor del sistema como base de datos. |
+| Bloqueo de recarga de cola (`_loadingQueue`) | `just_audio` emite índices transitorios al reemplazar la cola; se ignoran para no cerrar sesiones ni persistir pistas erróneas. |
+| Publicación de estado al sistema limitada a ~2 Hz para posición | Evita descartes de notificaciones por rate limit de Android; los cambios de estado se publican de inmediato. |
+| Portada cacheada por `songId + modifiedAt` | Si el archivo cambia, la carátula se vuelve a extraer; si no, se reutiliza la caché nativa. |
+| `material_ui` en lugar de `flutter/material.dart` | Flutter 3.50 marca `package:flutter/material.dart` como deprecado. |
+| Sin interfaces que solo reenvíen llamadas | Los contratos existen donde hay una frontera real (persistencia, plataforma, motor de audio). |
+
+## 7. Manejo de errores
+
+- Errores de dominio explícitos: `PinLimitReachedException`,
+  `InvalidPlaylistNameException`, `SongUnavailableException`,
+  `AudioLibraryException`.
+- Los repositorios convierten fallos en `Future` rechazadas (métodos `async`),
+  no en excepciones síncronas inesperadas.
+- La UI captura errores de operaciones (crear/renombrar/eliminar/fijar, añadir
+  o quitar canciones) y muestra mensajes con `SnackBar`.
+- `PlaybackState.errorMessage` comunica fallos de carga del motor sin romper la
+  navegación.
+- Los metadatos técnicos y portadas nunca lanzan hacia la UI: ante cualquier
+  fallo devuelven vacío/`null` y la interfaz muestra "Información técnica no
+  disponible" o la portada neutral.

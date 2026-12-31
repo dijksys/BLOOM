@@ -1,0 +1,255 @@
+# Pruebas de BLOOM
+
+## 1. Comandos
+
+```bash
+flutter pub get
+dart run build_runner build
+dart format --output=none --set-exit-if-changed .
+flutter analyze --fatal-infos
+flutter test --coverage
+flutter build apk --debug
+```
+
+Resultado local con Flutter 3.50.4 / Dart 3.14.4:
+
+- `dart format --output=none --set-exit-if-changed .` → 0 archivos sin formatear.
+- `flutter analyze --fatal-infos` → **No issues found**.
+- `flutter test --coverage` → **115 pruebas, todas correctas** (cobertura de
+  líneas de `lcov.info`: ~56,5 %; incluye código generado y widgets no
+  ejercitados en pruebas).
+- `flutter build apk --debug` → APK generada correctamente.
+
+## 2. Estructura de pruebas automatizadas
+
+### 2.1 Unitarias (`test/unit/`)
+
+- **Popularidad** (`popularity_service_test.dart`): orden por reproducciones
+  descendente, exclusión de elementos con 0 reproducciones, desempate por
+  última reproducción y título, límite de 6, mezcla de canciones y playlists,
+  menos de 6 disponibles, determinismo.
+- **Umbral de reproducción válida** (`playback_tracker_test.dart`): 30 s para
+  canciones normales o duración desconocida, 50 % para canciones cortas
+  (≤ 60 s), umbral configurable, conteo una sola vez por sesión, pausa/
+  reanudación, deltas nulos/negativos, nueva sesión, finalización al 95 %.
+- **Información técnica** (`audio_format_info_test.dart`): FLAC, MP3, AAC,
+  WAV, Opus, OGG, omisión de campos no disponibles, formato desconocido,
+  ausencia de etiquetas SBC.
+- **Formateo** (`formatters_test.dart`): duraciones, horas, progreso acotado y
+  fechas.
+- **Cola y repetición** (`queue_order_test.dart`): orden aleatorio con pista
+  actual primera, siguiente/anterior con y sin repetición de cola.
+- **Playlists** (`playlist_domain_test.dart`): normalización y rechazo de
+  nombres vacíos, orden de fijadas y por fecha de modificación.
+
+### 2.2 Base de datos (`test/database/`)
+
+SQLite real con Drift (`NativeDatabase.memory()` y archivo temporal).
+
+- **Biblioteca musical**: orden alfabético, límite de 8, escaneos repetidos sin
+  duplicados, actualización de metadatos conservando `id`/`play_count`/
+  `last_played_at`/playlists, archivos ausentes marcados no disponibles,
+  resumen de escaneo, revinculación por huella al cambiar el `_ID` de
+  MediaStore, campos técnicos nulos, conteo reactivo y carga por ids.
+- **Playlists**: creación con nombre normalizado, error de nombre vacío,
+  renombrado, alta/baja conservando orden y renumerando, eliminación con
+  cascada de relaciones sin borrar canciones ni estadísticas, límite
+  transaccional de dos fijadas (tercera rechazada sin desfijar nada), hueco
+  reutilizado al desfijar, idempotencia, emisión reactiva, claves foráneas,
+  cascada al borrar canción, persistencia tras cerrar y reabrir conexión,
+  fechas de modificación, portada con solo canciones disponibles.
+- **Búsqueda e historial**: búsqueda vacía, canciones por artista/título/álbum
+  sin distinguir mayúsculas, playlists con recuento, resultados combinados,
+  escape de `%`, `_` y comillas (sin inyección), orden del historial, sin vacías
+  ni duplicados consecutivos, borrado individual y limpieza total sin afectar
+  a canciones ni playlists.
+- **Estadísticas e Inicio**: reproducción válida cuenta una sola vez e
+  incrementa contador/última reproducción, sesiones no válidas quedan en
+  historial sin contar, estado `completed` conservado, resumen real de Inicio,
+  ranking combinado con playlists por reproducciones reales, exclusión de no
+  disponibles.
+- **Escáner**: primer escaneo con metadatos, segundo sin releer ni duplicar,
+  modificadas reanalizadas conservando estadísticas, eliminadas no disponibles
+  conservando playlists, permiso (el controlador es quien verifica).
+- **Preferencias**: valores por defecto, guardado/carga de repetición y
+  aleatorio, valores corruptos, clave/valor genérico.
+
+### 2.3 Widgets e integración (`test/widget/`)
+
+La app completa se monta con base de datos Drift real en memoria, biblioteca
+del dispositivo simulada, lector de metadatos y portadas simulados y
+`FakePlaybackController` (reproductor simulado que registra llamadas y emite
+estados), en una superficie de 360×800 lógicos (Moto G34).
+
+- **Navegación y permisos**: estado vacío sin permiso y solicitud automática,
+  permiso bloqueado con apertura de ajustes, concesión + escaneo real (10
+  canciones, 8 en Inicio, sin elementos inventados en Más escuchadas),
+  navegación entre las cinco secciones, Ver más → Música, reproductor compacto
+  ausente sin pista.
+- **Reproductor**: reproducir desde Música actualiza el compacto (cola, origen,
+  pausa y siguiente), cambios externos del motor actualizan la interfaz,
+  reproductor completo (título, artista, técnica, tiempos, pausa/play, siguiente/
+  anterior, repetición off/all/one, aleatorio, slider con `seek`, volver),
+  metadatos reales mostrados (`FLAC · 44.1 kHz · 16-bit`), estado vacío sin
+  pista.
+- **Playlists**: flujo completo crear → abrir → añadir (sin duplicar) → reproducir
+  en orden → empezar por una canción → quitar → renombrar → eliminar; nombre
+  vacío con error; límite de dos fijadas con aviso y sin desfijar en silencio;
+  desfijar y fijar la tercera; orden de fijadas primero; Inicio con más
+  escuchadas reales y reproducción desde Inicio (canción y playlist).
+- **Búsqueda**: debounce (no guarda historial antes del tiempo), resultados de
+  canciones y playlists, reproducción desde resultados, abrir playlist, botón
+  de reproducir playlist, limpiar consulta, búsquedas recientes, recuperar sin
+  duplicar, eliminar entrada, sin resultados.
+- **Ajustes**: permiso, reescaneo (incrementa escaneos), repetición y
+  aleatorio conectados al controlador compartido y persistentes entre
+  pantallas, limpiar historial con confirmación sin borrar canciones, logo,
+  versión y permiso denegado que permite solicitar acceso.
+- **Teclado**: con `viewInsets` simulando teclado se oculta la barra inferior,
+  no hay desbordamientos y al cerrarlo vuelve la navegación.
+
+## 3. Pruebas físicas en Moto G34 5G
+
+### 3.1 Dispositivo
+
+Salida real de ADB/Flutter en el entorno:
+
+```
+adb devices -l
+10.100.201.62:38759    device product:fogos_gn model:moto_g34_5G device:fogos transport_id:1
+
+ro.product.model          moto g34 5G
+ro.build.version.release  15
+ro.build.version.sdk      35
+wm size                   Physical size: 720x1600
+wm density                Physical density: 280 (Override density: 306)
+```
+
+APK instalada con `adb install -r build/app/outputs/flutter-apk/app-debug.apk`
+(compilada con `flutter build apk --debug`).
+
+Audio de prueba añadido al dispositivo (fuera del repositorio) en
+`/sdcard/Music/BLOOM`: MP3 etiquetados con portada embebida (5 s, 10 s, 30 s),
+MP3 de 192 kbps, FLAC 44,1 kHz/16-bit, WAV 48 kHz/16-bit y 44,1 kHz, y M4A/AAC,
+además de las pistas ya presentes en el dispositivo (17 canciones indexadas en
+total).
+
+### 3.2 Pruebas visuales (capturas revisadas)
+
+- Fondo blanco en todas las pantallas, sin gradientes decorativos.
+- Dos píldoras independientes de 64 dp con separación de 14 dp; iconos Lucide;
+  estado seleccionado con icono negro y punto inferior.
+- Reproductor compacto de 64 dp (píldora con borde tenue y sombra discreta),
+  separado 16 dp de la navegación; portada 50×50, título/artista truncados,
+  pausa y siguiente funcionales.
+- Adaptación a 720×1600 / densidad 280–306: sin desbordamientos en Inicio,
+  Música, Playlists, Buscar, Ajustes, reproductor completo, detalle de playlist,
+  diálogos ni con el teclado abierto (se corrigió un overflow detectado en
+  Buscar con teclado y se verificó de nuevo).
+- Portadas reales visibles en resultado de búsqueda, reproductor compacto,
+  reproductor completo, notificación y Más escuchadas; sustitución neutral de
+  BLOOM cuando no hay arte.
+- Legibilidad y scroll correctos; listas y contenido no quedan ocultos tras la
+  barra.
+- Logo original `BLOOM.png` visible en Ajustes (marca blanca sobre contenedor
+  negro redondeado), en el icono de launcher/Recientes y como sustitución
+  neutral de portada en gris claro.
+
+### 3.3 Pruebas funcionales realizadas en el dispositivo
+
+1. Primera apertura con datos limpios (`pm clear`): diálogo de permiso de audio.
+2. Denegación del permiso: estado vacío con explicación y botón **Conceder
+   permiso**.
+3. Concesión: escaneo de 17 canciones y aparición de la biblioteca.
+4. Orden alfabético y límites (8 en Inicio, 6 en Más escuchadas).
+5. Navegación entre Inicio, Música, Playlists, Buscar y Ajustes; **Ver más**.
+6. Creación de playlist, añadir canciones, portada compuesta, reproducción en el
+   orden definido, quitar, renombrar y eliminar.
+7. Fijación de dos playlists; intento de fijar una tercera rechazado con aviso
+   y sin desfijar las existentes; orden de fijadas primero.
+8. Búsqueda de canciones y playlists, historial persistente, recuperación y
+   limpieza del historial sin borrar canciones ni playlists.
+9. Reproducción real de MP3, FLAC, WAV, AAC y Opus; pausa, siguiente, anterior,
+   repetición (off/all/one), aleatorio, progreso y duración.
+10. Información técnica real mostrada: `FLAC · 44.1 kHz · 16-bit`,
+    `WAV · 48 kHz · 16-bit`, `AAC · 96 kbps`, `MP3 · 192 kbps`, `MP3 · 8 kbps`.
+11. Estadísticas: una reproducción válida cuenta una sola vez (p. ej. canción
+    de 10 s: umbral 5 s, contada a los 10 s con `counted_as_play = 1` y
+    `play_count = 1`; canción de 74 s contada tras 30 s); las sesiones no
+    válidas quedan en el historial sin incrementar.
+12. Persistencia: tras `am force-stop` y reapertura se conservan estadísticas,
+    historial, preferencias y la última sesión restaurada en pausa.
+13. Rescaneo incremental desde Ajustes; detección de archivo modificado
+    (actualización de metadatos técnicos y portada) sin duplicar canciones;
+    `Explorar nuevamente` actualiza la fecha.
+
+### 3.4 Pruebas de segundo plano realizadas
+
+Con reproducción real en curso:
+
+- **Pantalla apagada** (`KEYCODE_POWER`, `mWakefulness=Asleep`): la sesión
+  multimedia sigue en `PLAYING` y la posición avanza (6,6 s → 17,4 s tras 8 s).
+- **Controles con pantalla apagada**: `cmd media_session dispatch next`,
+  `pause` y `play` cambian pista/estado en la sesión multimedia y en la app.
+- **Otra aplicación en primer plano** (Ajustes del sistema): la reproducción
+  continúa, avanza de pista al terminar y al volver a BLOOM la pestaña Música,
+  el reproductor compacto y la fila activa están sincronizados.
+- **Notificación multimedia**: controles anterior, pausa/play y siguiente
+  funcionales desde la cortina; título, artista, progreso y portada
+  actualizados al cambiar de pista (`MediaStyle` del sistema).
+- **Retirar BLOOM de recientes** (gesto en la pantalla de recientes): el
+  proceso sigue vivo (`pidof`), la sesión permanece `PLAYING` y la posición
+  avanza; al reabrir, la interfaz se sincroniza.
+- **Fin de cola sin repetición**: el reproductor queda en pausa al final (no
+  muestra "reproduciendo" indefinidamente) y al pulsar reproducir reinicia la
+  pista.
+
+### 3.5 Comportamientos anómalos detectados y corregidos durante las pruebas
+
+- **Aleatorio**: al reconstruir la cola, `just_audio` emitía un índice
+  transitorio que cerraba la sesión y persistía la pista equivocada. Se ignoran
+  los eventos del motor mientras se recarga la cola; verificado con
+  `currentTrackId` y posición estables al activar/desactivar aleatorio.
+- **Rate limit de notificaciones**: se emitían actualizaciones de posición a
+  5 Hz y Android descartaba notificaciones (`Package enqueue rate`). Se limitó
+  la publicación de posición al sistema a ~2 Hz; sin descartes tras la
+  corrección.
+- **Fin de cola**: `just_audio` mantiene `playing = true` al completar; se
+  pausa explícitamente y se evita crear sesiones fantasma al final.
+- **FLAC**: MediaExtractor exponía FLAC como `audio/raw`; la cabecera
+  `STREAMINFO` ahora fija `audio/flac` y se verificó en SQLite y en la UI.
+- **Teclado en Buscar**: desbordamiento de 87 px con el teclado abierto; se
+  oculta la barra inferior y los estados vacíos son desplazables; verificado en
+  dispositivo y con prueba de widgets.
+- **Portada obsoleta al modificar un archivo**: la caché de portada ahora usa
+  `songId + modifiedAt`; al reemplazar la portada de un MP3 y reescanear se
+  mostró la nueva imagen.
+- **Toque a través del diálogo de permisos**: al conceder permiso, el toque
+  podía caer sobre una fila de canción ya dibujada e iniciar reproducción; es
+  comportamiento del sistema al cerrar el diálogo, no un fallo de la app.
+
+### 3.6 Pruebas no realizadas o no verificables en este entorno
+
+- **Desconexión de auriculares/Bluetooth**: no había auriculares ni dispositivo
+  Bluetooth conectado y el entorno no permite inyectar
+  `ACTION_AUDIO_BECOMING_NOISY` en la app. La pausa ante `becomingNoisy` está
+  implementada con `audio_session`, pero **no se verificó físicamente**.
+- **Pantalla de bloqueo con PIN/patrón**: el dispositivo no tiene bloqueo de
+  pantalla configurado (`isKeyguardShowing=false`), por lo que no se probaron
+  controles sobre una pantalla de bloqueo segura; sí se probaron con pantalla
+  apagada, notificación y sesión multimedia.
+- **Cambio de dispositivo de salida de audio**: no verificable sin accesorios
+  Bluetooth/auriculares.
+- **Moto G34 con Android < 15**: el dispositivo está en Android 15 (API 35);
+  no se probó en API ≤ 32 (permiso `READ_EXTERNAL_STORAGE`) ni en API 33–34.
+
+## 4. Integración continua
+
+`.github/workflows/ci.yml` reproduce el flujo local: checkout, Java 21, Flutter
+3.50.4 stable con caché, `pub get`, `build_runner`, formato, análisis con
+`--fatal-infos`, `flutter test --coverage`, `flutter build apk --debug` y
+publicación del APK como artefacto temporal, con `permissions: contents: read`.
+
+- YAML validado localmente con un parser.
+- **No ejecutado en GitHub Actions**: el repositorio local no tiene remoto
+  configurado, por lo que no hay ninguna ejecución real que reportar.

@@ -1,0 +1,50 @@
+name: bloom
+description: "BLOOM — reproductor de música local, minimalista y offline-first."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  flutter_riverpod: ^3.5.0
+  drift: ^2.36.0
+  drift_flutter: ^0.3.1
+  just_audio: ^0.10.6
+  audio_service: ^0.18.19
+  audio_session: ^0.2.4
+  lucide_icons_flutter: ^4.0.5
+  path_provider: ^2.1.7
+  path: ^1.9.1
+  package_info_plus: ^10.2.2
+  collection: ^1.19.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  drift_dev: ^2.36.0
+  build_runner: ^2.17.2
+  flutter_launcher_icons: ^0.14.4
+  image: ^4.3.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/brand/
+    - assets/images/
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Variable.ttf
+
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: false
+  image_path: "assets/brand/bloom_logo_icon.png"
+  adaptive_icon_background: "#111111"
+  adaptive_icon_foreground: "assets/brand/bloom_logo_foreground.png"
+  min_sdk_android: 21
