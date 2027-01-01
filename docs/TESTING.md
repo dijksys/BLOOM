@@ -19,7 +19,7 @@ Resultado local con Flutter 3.50.4 / Dart 3.14.4:
 - `dart format --output=none --set-exit-if-changed .` → 0 archivos sin formatear.
 - `flutter analyze --fatal-infos` → **No issues found**.
 - `dart run tool/verify_brand_assets.dart` → **Identidad gráfica válida**.
-- `flutter test --coverage` → **140 pruebas, todas correctas** (cobertura de
+- `flutter test --coverage` → **146 pruebas, todas correctas** (cobertura de
   líneas de `lcov.info`: ~54,3 %; incluye código generado y widgets no
   ejercitados en pruebas).
 - `flutter build apk --debug` → APK generada correctamente.
@@ -128,14 +128,20 @@ estados), en una superficie de 360×800 lógicos (Moto G34).
   canciones y playlists, reproducción desde resultados, abrir playlist, botón
   de reproducir playlist, limpiar consulta, búsquedas recientes, recuperar sin
   duplicar, eliminar entrada, sin resultados.
-- **Ajustes**: permiso de audio, cantidad de canciones, reescaneo (incrementa
-  escaneos), cantidad y limpieza del historial con confirmación sin borrar
-  canciones, logo, nombre, versión y descripción; ausencia de la sección
-  **Reproducción** (`Repetición`, `Reproducción aleatoria`, claves
-  `settings-repeat` y `settings-shuffle`, ningún `Switch`), sin invocar
-  repetición/aleatorio desde Ajustes; permiso denegado que permite solicitar
-  acceso. La repetición y el aleatorio se siguen probando en el reproductor
-  completo.
+- **Ajustes**: tres tarjetas independientes (`settings-section-library`,
+  `settings-section-history`, `settings-section-app`) con títulos dentro de
+  cada una, fondo `#F5F5F5`, radio 20, borde `#EEEEEE` de 1 dp, sin sombra,
+  padding 16/14 dp, `ClipRRect` para el ripple, márgenes y separación;
+  permiso de audio concedido/denegado/bloqueado (abre ajustes del sistema),
+  cantidad de canciones, reescaneo con estado **Explorando…** y fila
+  deshabilitada, cantidad y limpieza del historial (sin búsquedas, una,
+  múltiples, cancelar y confirmar conservando canciones y playlists), logo,
+  nombre, versión y descripción; ausencia de la sección **Reproducción**
+  (`Repetición`, `Reproducción aleatoria`, claves `settings-repeat` y
+  `settings-shuffle`, ningún `Switch`), sin invocar repetición/aleatorio desde
+  Ajustes. Adaptación sin desbordes a 320×720, 360×800, 393×852 y con
+  `textScaleFactor` 1.5. La repetición y el aleatorio se siguen probando en el
+  reproductor completo.
 - **Teclado**: con `viewInsets` simulando teclado se oculta la barra inferior,
   no hay desbordamientos y al cerrarlo vuelve la navegación.
 
@@ -148,9 +154,13 @@ estados), en una superficie de 360×800 lógicos (Moto G34).
   del lienzo en icono legado, foreground adaptativo y capa monocromática),
   iconos de app con fondo claro, configuración de `flutter_launcher_icons`,
   XML del launcher con foreground y monochrome, manifiesto con
-  `@mipmap/launcher_icon`, ausencia de `mipmap-*/ic_launcher.png` de Flutter,
-  Ajustes usando `bloom_logo_dark.png`, `androidNotificationIcon` configurado y
-  recursos locales referenciados por el README existentes.
+  `@mipmap/launcher_icon` en `android:icon` y `android:roundIcon`, ausencia de
+  `mipmap-*/ic_launcher.png` de Flutter, Ajustes usando
+  `bloom_logo_dark.png`, `androidNotificationIcon` configurado y recursos
+  locales referenciados por el README existentes. El test de iconografía
+  comprueba además los recursos de foreground/monochrome por densidad,
+  `ic_stat_bloom` en todas las densidades y que el manifiesto no use
+  `ic_launcher` antiguo.
 - Comprueba además que `BLOOM.png`, `bloom_logo_original.png` y
   `bloom_logo.png` comparten el SHA-256 esperado.
 
@@ -185,7 +195,7 @@ Salida real de ADB/Flutter en el entorno:
 
 ```
 adb devices -l
-10.100.201.62:38759    device product:fogos_gn model:moto_g34_5G device:fogos transport_id:1
+10.49.108.62:37069     device product:fogos_gn model:moto_g34_5G device:fogos transport_id:1
 
 ro.product.model          moto g34 5G
 ro.build.version.release  15
@@ -200,8 +210,8 @@ APK instalada con `adb install -r build/app/outputs/flutter-apk/app-debug.apk`
 Audio de prueba añadido al dispositivo (fuera del repositorio) en
 `/sdcard/Music/BLOOM`: MP3 etiquetados con portada embebida (5 s, 10 s, 30 s),
 MP3 de 192 kbps, FLAC 44,1 kHz/16-bit, WAV 48 kHz/16-bit y 44,1 kHz, y M4A/AAC,
-además de las pistas ya presentes en el dispositivo (17 canciones indexadas en
-total).
+además de las pistas ya presentes en el dispositivo (18 canciones indexadas y
+3 playlists conservadas en el dispositivo).
 
 ### 3.2 Pruebas visuales (capturas revisadas)
 
@@ -465,3 +475,39 @@ historial existente.
   táctil sobre la pantalla de bloqueo porque el dispositivo no tiene bloqueo
   con PIN configurado.
 
+
+### 3.10 Verificación física de la cuarta iteración (iconografía Android y Ajustes)
+
+Realizada sobre el Moto G34 5G (Android 15 / API 35) con `adb install -r` sin
+`pm clear` ni desinstalación; se conservaron 18 canciones, 3 playlists y el
+estado de reproducción (`Raindance (feat. Tems)`).
+
+- **Manifiesto y APK:** `aapt2 dump xmltree` del APK debug confirma
+  `android:icon` y `android:roundIcon` apuntando ambos a `@mipmap/launcher_icon`;
+  el manifiesto fusionado
+  (`build/app/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml`)
+  no contiene referencias a `@mipmap/ic_launcher` ni `ic_launcher_round`. Los
+  recursos compilados incluyen `mipmap/launcher_icon`,
+  `drawable/ic_launcher_foreground`, `drawable/ic_launcher_monochrome` y
+  `drawable/ic_stat_bloom`.
+- **Sesión multimedia e iconografía:** con BLOOM reproduciendo, `dumpsys
+  media_session` muestra una única sesión activa, `package=com.bloom.bloom`, e
+  `dumpsys audio` asocia el foco y el `AudioTrack` a `com.bloom.bloom`; al
+  detener la app no queda ninguna sesión de BLOOM ni duplicada. La tarjeta
+  multimedia de la cortina muestra el icono blanco monocromático actual de
+  BLOOM y la portada de la pista.
+- **Panel de volumen (auditoría, no modificación):** la ventana es
+  `VolumeDialogImpl` de `com.android.systemui` con la integración
+  `com.motorola.multivolume`. El indicador de nota musical es el icono genérico
+  de `STREAM_MUSIC`; el botón circular con símbolo oscuro es un control del
+  panel de SystemUI/Motorola (volumen adicional/efecto del sistema), no el icono
+  del paquete BLOOM. Tras instalar la actualización con `roundIcon`, el panel
+  sigue mostrando los mismos indicadores del sistema; no se modificó SystemUI.
+- **Ajustes:** capturas reales muestran las tres tarjetas redondeadas
+  independientes (`Biblioteca musical`, `Historial`, `Aplicación`) con fondo
+  `#F5F5F5`, borde tenue y títulos dentro de cada tarjeta sobre fondo blanco.
+  Al desplazar hasta el final, la tarjeta Aplicación queda completamente visible
+  por encima del mini reproductor y de las píldoras flotantes. **Explorar
+  nuevamente** actualizó la última actualización de `18:31` a `18:32`
+  manteniendo 18 canciones; **Limpiar historial de búsquedas** abrió el diálogo
+  de confirmación con el aviso de conservar canciones, playlists y estadísticas.

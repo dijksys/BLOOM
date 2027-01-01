@@ -219,6 +219,7 @@ class FakeDeviceAudioLibrary implements DeviceAudioLibrary {
 
   AudioPermissionStatus permission;
   List<ScannedSong> songs;
+  Completer<List<ScannedSong>>? scanGate;
   int permissionRequests = 0;
   int scans = 0;
   int settingsOpened = 0;
@@ -240,6 +241,8 @@ class FakeDeviceAudioLibrary implements DeviceAudioLibrary {
   @override
   Future<List<ScannedSong>> scanAudio() async {
     scans++;
+    final gate = scanGate;
+    if (gate != null) return gate.future;
     return songs;
   }
 

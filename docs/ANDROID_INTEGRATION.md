@@ -28,7 +28,8 @@ Archivos relevantes: `android/settings.gradle.kts`,
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 ```
 
-- `android:label="BLOOM"`, `android:icon="@mipmap/launcher_icon"`.
+- `android:label="BLOOM"`, `android:icon="@mipmap/launcher_icon"` y
+  `android:roundIcon="@mipmap/launcher_icon"` (el mismo recurso de marca).
 - Actividad `.MainActivity` (extiende `AudioServiceActivity`), `launchMode="singleTop"`.
 - Servicio `com.ryanheise.audioservice.AudioService` con
   `foregroundServiceType="mediaPlayback"` y filtro de `MediaBrowserService`.
@@ -37,13 +38,35 @@ Archivos relevantes: `android/settings.gradle.kts`,
 - **Icono de launcher:** `@mipmap/launcher_icon` (adaptativo con fondo blanco
   `#FFFFFF`, foreground oscuro y capa `monochrome`; icono legado en
   `mipmap-*/launcher_icon.png`). Los antiguos `mipmap-*/ic_launcher.png` de
-  Flutter fueron eliminados; ver [`BRAND.md`](BRAND.md).
+  Flutter fueron eliminados; `roundIcon` apunta al mismo `launcher_icon` para
+  que el sistema y los fabricantes que lo consultan no usen otro icono. Ver
+  [`BRAND.md`](BRAND.md).
 - **Icono de notificación:** `drawable/ic_stat_bloom` (PNG monocromático blanco
   con transparencia en `drawable/` y `drawable-*dpi/`), configurado en
   `AudioServiceConfig.androidNotificationIcon`.
 
 **No se declara ni solicita `MANAGE_EXTERNAL_STORAGE`.** No se piden permisos
 de almacenamiento genéricos ni acceso a todos los archivos.
+
+### Auditoría de iconografía en el panel de volumen
+
+En el Moto G34 5G (Android 15 / API 35) el panel de volumen pertenece a
+`com.android.systemui` (ventana `VolumeDialogImpl`, con integración de
+`com.motorola.multivolume`). La sesión multimedia activa es única y pertenece a
+`com.bloom.bloom`; al detener la app no queda ninguna sesión de BLOOM ni
+duplicada. Los dos indicadores inferiores del panel son controles/indicadores
+del sistema:
+
+- la **nota musical** es el icono genérico del flujo `STREAM_MUSIC`;
+- el **botón circular** con símbolo oscuro es un control del panel de volumen de
+  SystemUI/Motorola (volumen adicional/efecto del sistema), no un recurso de
+  BLOOM ni información de `ApplicationInfo` del paquete.
+
+BLOOM no puede ni debe reemplazar esos indicadores de SystemUI. El icono que
+Android obtiene del paquete (`android:icon` y `android:roundIcon`) y el icono
+pequeño de la notificación (`drawable/ic_stat_bloom`) son los recursos propios
+de BLOOM; el manifiesto fusionado y el APK compilado se verifican con
+`aapt2`.
 
 ## 3. Permisos de audio
 

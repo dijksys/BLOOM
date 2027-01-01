@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:bloom/app/app_theme.dart';
+import 'package:bloom/features/music_library/domain/song.dart';
 import 'package:bloom/features/playlists/data/drift_playlist_repository.dart';
 import 'package:bloom/features/search/data/drift_search_repository.dart';
 import 'package:bloom/features/player/domain/playback_state.dart';
@@ -251,4 +255,263 @@ void main() {
     expect(find.text('Concedido'), findsOneWidget);
     expect(harness.device.scans, 1);
   });
+
+  testWidgets('ajustes: tres tarjetas redondeadas con títulos internos', (
+    tester,
+  ) async {
+    final harness = await pumpBloom(
+      tester,
+      songs: sampleScannedSongs(count: 3),
+    );
+    final repo = DriftPlaylistRepository(harness.db);
+    await repo.createPlaylist('Favoritas');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('nav-settings')));
+    await tester.pumpAndSettle();
+
+    const sections = [
+      ('settings-section-library', 'Biblioteca musical'),
+      ('settings-section-history', 'Historial'),
+      ('settings-section-app', 'Aplicación'),
+    ];
+    for (final (key, title) in sections) {
+      final card = find.byKey(ValueKey(key));
+      expect(card, findsOneWidget, reason: key);
+      // El título de cada sección vive dentro de su propia tarjeta.
+      expect(
+        find.descendant(of: card, matching: find.text(title)),
+        findsOneWidget,
+        reason: '$title dentro de $key',
+      );
+      expect(find.text(title), findsOneWidget, reason: 'sin duplicar $title');
+
+      final container = find
+          .descendant(of: card, matching: find.byType(Container))
+          .first;
+      final decoration =
+          tester.widget<Container>(container).decoration! as BoxDecoration;
+      expect(decoration.color, BloomColors.subtle, reason: key);
+      expect(decoration.borderRadius, BorderRadius.circular(20), reason: key);
+      final border = decoration.border! as Border;
+      expect(border.top.color, BloomColors.border, reason: key);
+      expect(border.top.width, 1, reason: key);
+      expect(decoration.boxShadow, isNull, reason: key);
+
+      final clip = find
+          .descendant(of: card, matching: find.byType(ClipRRect))
+          .first;
+      expect(
+        tester.widget<ClipRRect>(clip).borderRadius,
+        BorderRadius.circular(20),
+        reason: '$key recorta el ripple',
+      );
+      expect(
+        find.descendant(
+          of: card,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Padding &&
+                widget.padding == const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          ),
+        ),
+        findsOneWidget,
+        reason: key,
+      );
+    }
+
+    // Separación y márgenes del ListView.
+    final library = tester.getRect(
+      find.byKey(const ValueKey('settings-section-library')),
+    );
+    final history = tester.getRect(
+      find.byKey(const ValueKey('settings-section-history')),
+    );
+    final app = tester.getRect(
+      find.byKey(const ValueKey('settings-section-app')),
+    );
+    expect(library.left, 20);
+    expect(library.right, 360 - 20);
+    expect(history.top - library.bottom, inInclusiveRange(14, 16));
+    expect(app.top - history.bottom, inInclusiveRange(14, 16));
+    final titleRect = tester.getRect(find.text('Ajustes'));
+    expect(library.top - titleRect.bottom, inInclusiveRange(18, 20));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ajustes: permiso bloqueado en ajustes abre la configuración', (
+    tester,
+  ) async {
+    final harness = await pumpBloom(
+      tester,
+      permission: AudioPermissionStatus.permanentlyDenied,
+    );
+    await tester.tap(find.byKey(const ValueKey('nav-settings')));
+    await tester.pumpAndSettle();
+    expect(find.text('Bloqueado en ajustes'), findsOneWidget);
+    expect(harness.device.scans, 0);
+
+    await tester.tap(find.byKey(const ValueKey('settings-permission')));
+    await tester.pumpAndSettle();
+    expect(harness.device.settingsOpened, 1);
+    expect(harness.device.scans, 0);
+    expect(find.text('Bloqueado en ajustes'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ajustes: estado explorando deshabilita Explorar nuevamente', (
+    tester,
+  ) async {
+    final harness = await pumpBloom(
+      tester,
+      songs: sampleScannedSongs(count: 2),
+    );
+    await tester.tap(find.byKey(const ValueKey('nav-settings')));
+    await tester.pumpAndSettle();
+    expect(harness.device.scans, 1);
+
+    final gate = Completer<List<ScannedSong>>();
+    harness.device.scanGate = gate;
+    await tester.tap(find.byKey(const ValueKey('settings-rescan')));
+    await tester.pump();
+    expect(find.text('Explorando…'), findsOneWidget);
+    expect(harness.device.scans, 2);
+    final icon = tester.widget<Icon>(
+      find.descendant(
+        of: find.byKey(const ValueKey('settings-rescan')),
+        matching: find.byType(Icon),
+      ),
+    );
+    expect(icon.color, BloomColors.disabled);
+
+    // Mientras explora, la fila está deshabilitada.
+    await tester.tap(find.byKey(const ValueKey('settings-rescan')));
+    await tester.pump();
+    expect(harness.device.scans, 2);
+
+    gate.complete(sampleScannedSongs(count: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('Explorando…'), findsNothing);
+    expect(find.text('2'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'ajustes: historial múltiple, cancelar y limpiar conserva canciones y playlists',
+    (tester) async {
+      final harness = await pumpBloom(
+        tester,
+        songs: sampleScannedSongs(count: 3),
+      );
+      final repo = DriftPlaylistRepository(harness.db);
+      final playlistId = await repo.createPlaylist('Favoritas');
+      final songs = await harness.db.songsDao.getAvailableSongs();
+      await repo.addSongs(playlistId, [songs.first.id]);
+      final searchRepo = DriftSearchRepository(
+        harness.db,
+        DriftPlaylistRepository(harness.db),
+      );
+      await searchRepo.saveSearch('jazz');
+      await searchRepo.saveSearch('rock');
+      await searchRepo.saveSearch('blues');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('nav-settings')));
+      await tester.pumpAndSettle();
+      expect(find.text('3 búsquedas'), findsOneWidget);
+
+      // Cancelar conserva el historial.
+      await tester.tap(find.byKey(const ValueKey('settings-clear-history')));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Limpiar historial de búsquedas?'), findsOneWidget);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(find.text('3 búsquedas'), findsOneWidget);
+      expect(await harness.db.searchDao.getRecent(), hasLength(3));
+
+      // Confirmar solo borra el historial de búsquedas.
+      await tester.tap(find.byKey(const ValueKey('settings-clear-history')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('settings-clear-history-confirm')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Sin búsquedas'), findsOneWidget);
+      expect(await harness.db.searchDao.getRecent(), isEmpty);
+      expect(await harness.db.songsDao.countAvailable(), 3);
+      expect(await harness.db.playlistsDao.countPlaylists(), 1);
+      expect((await repo.getPlaylists()).single.name, 'Favoritas');
+      expect(
+        await harness.db.playlistsDao.getPlaylistTracks(playlistId),
+        hasLength(1),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'ajustes se adapta a 320x720, 360x800 y 393x852 con fuentes ampliadas',
+    (tester) async {
+      final harness = await pumpBloom(
+        tester,
+        songs: sampleScannedSongs(count: 4),
+      );
+      final searchRepo = DriftSearchRepository(
+        harness.db,
+        DriftPlaylistRepository(harness.db),
+      );
+      await searchRepo.saveSearch('una búsqueda con texto largo');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('nav-settings')));
+      await tester.pumpAndSettle();
+
+      for (final (width, height) in [
+        (320.0, 720.0),
+        (360.0, 800.0),
+        (393.0, 852.0),
+      ]) {
+        tester.view.physicalSize = Size(width * 2, height * 2);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '${width}x$height');
+        expect(
+          find.byKey(const ValueKey('settings-section-library')),
+          findsOneWidget,
+        );
+        final scrollable = find
+            .descendant(
+              of: find.byType(Scaffold),
+              matching: find.byType(Scrollable),
+            )
+            .last;
+        await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('settings-section-app')),
+          120,
+          scrollable: scrollable,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'scroll ${width}x$height',
+        );
+        expect(
+          find.byKey(const ValueKey('settings-section-app')),
+          findsOneWidget,
+        );
+      }
+
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = const Size(640, 1440); // 320 x 720
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        find.byKey(const ValueKey('settings-section-app')),
+        findsOneWidget,
+      );
+    },
+  );
 }

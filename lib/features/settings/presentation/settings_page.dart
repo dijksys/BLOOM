@@ -50,103 +50,121 @@ class SettingsPage extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 20),
-        const _SectionTitle('Biblioteca musical'),
-        _SettingsRow(
-          key: const ValueKey('settings-permission'),
-          label: 'Permiso de audio',
-          value: _permissionLabel(library),
-          onTap: library.hasPermission ? null : libraryController.explore,
-        ),
-        _SettingsRow(
-          key: const ValueKey('settings-rescan'),
-          label: 'Explorar nuevamente',
-          value: library.scanning ? 'Explorando…' : null,
-          trailing: Icon(
-            LucideIcons.refreshCw,
-            size: 18,
-            color: library.scanning
-                ? BloomColors.disabled
-                : BloomColors.textSecondary,
-          ),
-          onTap: library.scanning ? null : libraryController.rescan,
-        ),
-        _SettingsRow(
-          label: 'Última actualización',
-          value: lastUpdated == null
-              ? 'Nunca'
-              : formatDateTime(
-                  DateTime.fromMillisecondsSinceEpoch(lastUpdated),
-                ),
-        ),
-        _SettingsRow(
-          label: 'Canciones indexadas',
-          value: '${overview?.songCount ?? 0}',
-        ),
-        const SizedBox(height: 24),
-        const _SectionTitle('Historial'),
-        _SettingsRow(
-          key: const ValueKey('settings-clear-history'),
-          label: 'Limpiar historial de búsquedas',
-          value: historyCount == 0
-              ? 'Sin búsquedas'
-              : '$historyCount ${historyCount == 1 ? 'búsqueda' : 'búsquedas'}',
-          onTap: () => _clearHistory(context, historyRepository),
-        ),
-        const SizedBox(height: 24),
-        const _SectionTitle('Aplicación'),
-        Row(
+        _SettingsSectionCard(
+          key: const ValueKey('settings-section-library'),
+          title: 'Biblioteca musical',
           children: [
-            Container(
-              width: 52,
-              height: 52,
-              padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(
-                color: BloomColors.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: BloomColors.border),
-              ),
-              child: Image.asset(
-                'assets/brand/bloom_logo_dark.png',
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              ),
+            _SettingsRow(
+              key: const ValueKey('settings-permission'),
+              label: 'Permiso de audio',
+              value: _permissionLabel(library),
+              onTap: library.hasPermission ? null : libraryController.explore,
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'BLOOM',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.2,
-                      color: BloomColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Versión $versionLabel',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: BloomColors.textSecondary,
-                    ),
-                  ),
-                ],
+            _SettingsRow(
+              key: const ValueKey('settings-rescan'),
+              label: 'Explorar nuevamente',
+              value: library.scanning ? 'Explorando…' : null,
+              trailing: Icon(
+                LucideIcons.refreshCw,
+                size: 18,
+                color: library.scanning
+                    ? BloomColors.disabled
+                    : BloomColors.textSecondary,
               ),
+              onTap: library.scanning ? null : libraryController.rescan,
+            ),
+            _SettingsRow(
+              label: 'Última actualización',
+              value: lastUpdated == null
+                  ? 'Nunca'
+                  : formatDateTime(
+                      DateTime.fromMillisecondsSinceEpoch(lastUpdated),
+                    ),
+            ),
+            _SettingsRow(
+              label: 'Canciones indexadas',
+              value: '${overview?.songCount ?? 0}',
+              showDivider: false,
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        const Text(
-          'Reproductor de música local, minimalista y sin conexión. Tu música, '
-          'tus playlists y tus estadísticas permanecen en este dispositivo.',
-          style: TextStyle(
-            fontSize: 13,
-            color: BloomColors.textSecondary,
-            height: 1.45,
-          ),
+        const SizedBox(height: 16),
+        _SettingsSectionCard(
+          key: const ValueKey('settings-section-history'),
+          title: 'Historial',
+          children: [
+            _SettingsRow(
+              key: const ValueKey('settings-clear-history'),
+              label: 'Limpiar historial de búsquedas',
+              value: historyCount == 0
+                  ? 'Sin búsquedas'
+                  : '$historyCount ${historyCount == 1 ? 'búsqueda' : 'búsquedas'}',
+              showDivider: false,
+              onTap: () => _clearHistory(context, historyRepository),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _SettingsSectionCard(
+          key: const ValueKey('settings-section-app'),
+          title: 'Aplicación',
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: BloomColors.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: BloomColors.border),
+                  ),
+                  child: Image.asset(
+                    'assets/brand/bloom_logo_dark.png',
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'BLOOM',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.2,
+                          color: BloomColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Versión $versionLabel',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: BloomColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Reproductor de música local, minimalista y sin conexión. Tu '
+              'música, tus playlists y tus estadísticas permanecen en este '
+              'dispositivo.',
+              style: TextStyle(
+                fontSize: 13,
+                color: BloomColors.textSecondary,
+                height: 1.45,
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -195,6 +213,41 @@ class SettingsPage extends ConsumerWidget {
   }
 }
 
+class _SettingsSectionCard extends StatelessWidget {
+  const _SettingsSectionCard({
+    super.key,
+    required this.title,
+    required this.children,
+  });
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: BloomColors.subtle,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: BloomColors.border),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [_SectionTitle(title), ...children],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle(this.title);
 
@@ -203,7 +256,7 @@ class _SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         title,
         style: const TextStyle(
@@ -223,12 +276,14 @@ class _SettingsRow extends StatelessWidget {
     this.value,
     this.trailing,
     this.onTap,
+    this.showDivider = true,
   });
 
   final String label;
   final String? value;
   final Widget? trailing;
   final Future<void> Function()? onTap;
+  final bool showDivider;
 
   @override
   Widget build(BuildContext context) {
@@ -237,8 +292,10 @@ class _SettingsRow extends StatelessWidget {
       child: Container(
         constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: BloomColors.border)),
+        decoration: BoxDecoration(
+          border: showDivider
+              ? const Border(bottom: BorderSide(color: BloomColors.border))
+              : null,
         ),
         child: Row(
           children: [
@@ -252,7 +309,8 @@ class _SettingsRow extends StatelessWidget {
                 ),
               ),
             ),
-            if (value != null)
+            if (value != null) ...[
+              const SizedBox(width: 10),
               Flexible(
                 flex: 2,
                 child: Text(
@@ -266,6 +324,7 @@ class _SettingsRow extends StatelessWidget {
                   ),
                 ),
               ),
+            ],
             if (trailing != null) ...[const SizedBox(width: 8), trailing!],
           ],
         ),

@@ -461,6 +461,11 @@ List<String> verifyBrandAssets({String root = '.'}) {
     if (!manifest.contains('android:icon="@mipmap/launcher_icon"')) {
       errors.add('El manifiesto no usa android:icon="@mipmap/launcher_icon"');
     }
+    if (!manifest.contains('android:roundIcon="@mipmap/launcher_icon"')) {
+      errors.add(
+        'El manifiesto no usa android:roundIcon="@mipmap/launcher_icon"',
+      );
+    }
     if (manifest.contains('@mipmap/ic_launcher')) {
       errors.add('El manifiesto sigue referenciando @mipmap/ic_launcher');
     }

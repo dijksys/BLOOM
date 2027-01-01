@@ -119,10 +119,25 @@ Resultado:
   fondo blanco y marca oscura.
 - `mipmap-anydpi-v26/launcher_icon.xml` incluye `<background>`,
   `<foreground>` y `<monochrome>`.
-- `AndroidManifest.xml` usa `android:icon="@mipmap/launcher_icon"`.
+- `AndroidManifest.xml` usa `android:icon="@mipmap/launcher_icon"` y
+  `android:roundIcon="@mipmap/launcher_icon"`; ambos apuntan a la misma marca
+  actual (sin un segundo icono redondo distinto).
 - **Limpieza:** se eliminaron los antiguos `mipmap-*/ic_launcher.png` (icono
   azul predeterminado de Flutter). No queda ningún recurso `ic_launcher.png`
   bajo `res/` ni referencia a `@mipmap/ic_launcher`.
+
+### 4.1 Iconografía en el panel de volumen
+
+El panel de volumen del Moto G34 5G es una ventana de `com.android.systemui`
+(`VolumeDialogImpl`) con la extensión de volumen múltiple de Motorola. El
+icono de nota musical representa el flujo multimedia genérico del sistema y el
+botón circular inferior pertenece también a los controles de SystemUI/Motorola
+(volumen adicional/efecto del sistema); ninguno es un icono de BLOOM ni se
+puede cambiar desde esta aplicación. La identidad de BLOOM se comprueba en el
+paquete instalado (`android:icon`/`android:roundIcon` → `launcher_icon`) y en
+la notificación/controles multimedia (`drawable/ic_stat_bloom`), donde se
+muestra la marca monocromática blanca actual. No se modifica SystemUI ni se
+sustituye el indicador genérico de volumen.
 
 ## 5. Icono de notificación multimedia
 
@@ -139,11 +154,16 @@ Resultado:
 
 ## 6. Ajustes (sección Aplicación)
 
-`lib/features/settings/presentation/settings_page.dart` muestra el logo con
+`lib/features/settings/presentation/settings_page.dart` organiza las tres
+secciones existentes en tarjetas privadas `_SettingsSectionCard`: fondo
+`BloomColors.subtle` (`#F5F5F5`), radio 20 dp, borde `#EEEEEE` de 1 dp, sin
+elevación ni sombra, padding interior 16/14 dp y `ClipRRect` + `Material`
+transparente para recortar el ripple. El título de cada sección vive dentro de
+su tarjeta; las filas conservan `_SettingsRow` con divisores internos y sin
+divisor en el último elemento. La sección Aplicación mantiene el logo
 `assets/brand/bloom_logo_dark.png` dentro de un contenedor de 52×52 dp con
 fondo blanco, radio 14 dp, borde `#EEEEEE`, sin sombra y con padding de 9 dp;
-`BoxFit.contain`. Se eliminó el contenedor negro anterior. El nombre BLOOM, la
-versión instalada y el texto descriptivo se mantienen.
+`BoxFit.contain`, nombre BLOOM, versión instalada y descripción sin cambios.
 
 ## 7. README (tema claro y oscuro)
 
@@ -186,8 +206,9 @@ si falla) y también desde `test/brand/` y el CI. Comprueba:
    opacos, con fondo claro suficiente y marca oscura visible; `colors.xml` fija
    `ic_launcher_background` en `#FFFFFF` o `#F5F5F5`.
 9. No existe ningún `ic_launcher.png` obsoleto de Flutter, el manifiesto usa
-   `@mipmap/launcher_icon`, `pubspec.yaml` configura el launcher y
-   `launcher_icon.xml` incluye foreground y monochrome.
+   `@mipmap/launcher_icon` en `android:icon` y `android:roundIcon`,
+   `pubspec.yaml` configura el launcher y `launcher_icon.xml` incluye
+   foreground y monochrome.
 10. `README.md` contiene el `<picture>` con fuentes claro/oscuro y todos los
     recursos locales referenciados existen; `app_initializer.dart` configura
     `drawable/ic_stat_bloom` y `settings_page.dart` usa `bloom_logo_dark.png`.
