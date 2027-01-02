@@ -15,7 +15,7 @@ import '../../search/domain/search_repository.dart';
 import '../../search/presentation/search_controller.dart';
 import 'settings_providers.dart';
 
-/// Ajustes mínimos: biblioteca musical, historial y aplicación.
+/// Ajustes mínimos: biblioteca musical, historial y acerca de.
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
@@ -50,9 +50,13 @@ class SettingsPage extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 20),
+        const _SectionTitle(
+          key: ValueKey('settings-title-library'),
+          'Biblioteca musical',
+        ),
+        const SizedBox(height: 8),
         _SettingsSectionCard(
           key: const ValueKey('settings-section-library'),
-          title: 'Biblioteca musical',
           children: [
             _SettingsRow(
               key: const ValueKey('settings-permission'),
@@ -89,9 +93,13 @@ class SettingsPage extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 16),
+        const _SectionTitle(
+          key: ValueKey('settings-title-history'),
+          'Historial',
+        ),
+        const SizedBox(height: 8),
         _SettingsSectionCard(
           key: const ValueKey('settings-section-history'),
-          title: 'Historial',
           children: [
             _SettingsRow(
               key: const ValueKey('settings-clear-history'),
@@ -105,9 +113,10 @@ class SettingsPage extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 16),
+        const _SectionTitle(key: ValueKey('settings-title-about'), 'Acerca de'),
+        const SizedBox(height: 8),
         _SettingsSectionCard(
           key: const ValueKey('settings-section-app'),
-          title: 'Aplicación',
           children: [
             Row(
               children: [
@@ -214,13 +223,8 @@ class SettingsPage extends ConsumerWidget {
 }
 
 class _SettingsSectionCard extends StatelessWidget {
-  const _SettingsSectionCard({
-    super.key,
-    required this.title,
-    required this.children,
-  });
+  const _SettingsSectionCard({super.key, required this.children});
 
-  final String title;
   final List<Widget> children;
 
   @override
@@ -239,7 +243,7 @@ class _SettingsSectionCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [_SectionTitle(title), ...children],
+              children: children,
             ),
           ),
         ),
@@ -249,21 +253,18 @@ class _SettingsSectionCard extends StatelessWidget {
 }
 
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.title);
+  const _SectionTitle(this.title, {super.key});
 
   final String title;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          color: BloomColors.textPrimary,
-        ),
+    return Text(
+      title,
+      style: const TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        color: BloomColors.textPrimary,
       ),
     );
   }

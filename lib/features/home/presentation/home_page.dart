@@ -142,8 +142,13 @@ class _TopPlayedGrid extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        const spacing = 16.0;
+        const spacing = 12.0;
         final tileWidth = (constraints.maxWidth - spacing) / 2;
+        final coverSize = (tileWidth * 0.34).clamp(44.0, 52.0);
+        final textScaler = MediaQuery.textScalerOf(context);
+        final textHeight =
+            textScaler.scale(13 * 1.2) + textScaler.scale(12 * 1.2) + 2 + 16;
+        final cardHeight = math.max(78.0, textHeight);
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -151,12 +156,12 @@ class _TopPlayedGrid extends ConsumerWidget {
           itemCount: math.min(items.length, AppConstants.topPlayedLimit),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
-            mainAxisSpacing: 18,
+            mainAxisSpacing: spacing,
             crossAxisSpacing: spacing,
-            mainAxisExtent: tileWidth + 50,
+            mainAxisExtent: cardHeight,
           ),
           itemBuilder: (context, index) =>
-              _TopPlayedTile(item: items[index], size: tileWidth),
+              _TopPlayedTile(item: items[index], coverSize: coverSize),
         );
       },
     );
@@ -164,62 +169,88 @@ class _TopPlayedGrid extends ConsumerWidget {
 }
 
 class _TopPlayedTile extends ConsumerWidget {
-  const _TopPlayedTile({required this.item, required this.size});
+  const _TopPlayedTile({required this.item, required this.coverSize});
 
   final TopItem item;
-  final double size;
+  final double coverSize;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final (String title, String subtitle, Widget cover) = switch (item) {
+    final (
+      String cardKey,
+      String artworkKey,
+      String title,
+      String subtitle,
+      Widget cover,
+    ) = switch (item) {
       TopSongItem(:final song) => (
+        'home-top-song-${song.id}',
+        'home-top-artwork-song-${song.id}',
         song.title,
         song.artist,
         Artwork(
           contentUri: song.contentUri,
           cacheKey: artworkCacheKey(song.id, song.modifiedAt),
-          size: size,
-          borderRadius: 16,
+          size: coverSize,
+          borderRadius: 10,
         ),
       ),
       TopPlaylistItem(:final playlist) => (
+        'home-top-playlist-${playlist.id}',
+        'home-top-artwork-playlist-${playlist.id}',
         playlist.name,
         trackCountLabel(playlist.trackCount),
-        PlaylistCover(playlist: playlist, size: size, borderRadius: 16),
+        PlaylistCover(playlist: playlist, size: coverSize, borderRadius: 10),
       ),
     };
 
     return GestureDetector(
+      key: ValueKey(cardKey),
       behavior: HitTestBehavior.opaque,
       onTap: () => _play(context, ref),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          cover,
-          const SizedBox(height: 9),
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: BloomColors.textPrimary,
-              height: 1.2,
+      child: Container(
+        decoration: BoxDecoration(
+          color: BloomColors.subtle,
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: BloomColors.border),
+        ),
+        padding: const EdgeInsets.all(8),
+        child: Row(
+          children: [
+            KeyedSubtree(key: ValueKey(artworkKey), child: cover),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: BloomColors.textPrimary,
+                      height: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: BloomColors.textSecondary,
+                      height: 1.2,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: BloomColors.textSecondary,
-              height: 1.2,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

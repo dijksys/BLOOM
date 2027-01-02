@@ -158,9 +158,11 @@ sustituye el indicador genérico de volumen.
 secciones existentes en tarjetas privadas `_SettingsSectionCard`: fondo
 `BloomColors.subtle` (`#F5F5F5`), radio 20 dp, borde `#EEEEEE` de 1 dp, sin
 elevación ni sombra, padding interior 16/14 dp y `ClipRRect` + `Material`
-transparente para recortar el ripple. El título de cada sección vive dentro de
-su tarjeta; las filas conservan `_SettingsRow` con divisores internos y sin
-divisor en el último elemento. La sección Aplicación mantiene el logo
+transparente para recortar el ripple. Los encabezados externos
+(`_SectionTitle`: **Biblioteca musical**, **Historial** y **Acerca de**) viven
+fuera y encima de cada tarjeta, con 8 dp de separación; las filas conservan
+`_SettingsRow` con divisores internos y sin divisor en el último elemento. La
+sección Acerca de mantiene el logo
 `assets/brand/bloom_logo_dark.png` dentro de un contenedor de 52×52 dp con
 fondo blanco, radio 14 dp, borde `#EEEEEE`, sin sombra y con padding de 9 dp;
 `BoxFit.contain`, nombre BLOOM, versión instalada y descripción sin cambios.

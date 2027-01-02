@@ -53,11 +53,11 @@ reproducción en segundo plano.
 
 | Módulo | Qué hace |
 |---|---|
-| **Inicio** | Saludo con cantidades reales (canciones y playlists), **Más escuchadas** (máx. 6 elementos en 2 columnas × 3 filas, ordenados por reproducciones válidas reales) y **Mis canciones** (máx. 8, orden alfabético) con **Ver más**. |
+| **Inicio** | Saludo con cantidades reales (canciones y playlists), **Más escuchadas** (máx. 6 tarjetas horizontales compactas en 2 columnas × 3 filas, con portada pequeña a la izquierda, título/artista o cantidad de canciones a la derecha y orden por reproducciones válidas reales) y **Mis canciones** (máx. 8, orden alfabético) con **Ver más**. |
 | **Música** | Biblioteca completa ordenada por título y artista, lista perezosa (`ListView.builder`), portada, título, artista, reproducción desde la selección y actualización de la biblioteca. |
 | **Playlists** | Crear, renombrar, eliminar, añadir/quitar canciones, reproducir en el orden definido, portada compuesta (hasta 4 portadas) y fijar playlists. Máximo **dos** fijadas, garantizado por una transacción en la capa de datos; la tercera se rechaza con un aviso claro y nunca se desfija nada en silencio. |
 | **Buscar** | Búsqueda local de canciones (título, artista, álbum) y playlists con *debounce* de 300 ms, historial persistente en SQLite (sin vacías ni duplicados consecutivos), recuperación, borrado individual y limpieza total. |
-| **Ajustes** | Tres tarjetas redondeadas independientes (`#F5F5F5`, radio 20, borde `#EEEEEE`, sin sombra): **Biblioteca musical** (estado del permiso de audio, explorar nuevamente, última actualización y canciones indexadas), **Historial** (cantidad de búsquedas y limpieza del historial) y **Aplicación** (logo, nombre, versión instalada y descripción). Cada título vive dentro de su tarjeta. La repetición y la reproducción aleatoria se controlan desde el reproductor a pantalla completa. |
+| **Ajustes** | Tres tarjetas redondeadas independientes (`#F5F5F5`, radio 20, borde `#EEEEEE`, sin sombra) con sus encabezados fuera y encima de cada contenedor: **Biblioteca musical** (estado del permiso de audio, explorar nuevamente, última actualización y canciones indexadas), **Historial** (cantidad de búsquedas y limpieza del historial) y **Acerca de** (logo, nombre, versión instalada y descripción). La repetición y la reproducción aleatoria se controlan desde el reproductor a pantalla completa. |
 | **Reproductor completo** | Tarjeta independiente (`#F5F5F5`, esquinas redondeadas) con encabezado **REPRODUCIENDO**, portada (con sustitución neutral de BLOOM si no hay arte real), título, artista, barra de progreso interactiva con tiempos, información técnica verificada y controles: repetir, anterior, reproducir/pausar, siguiente, aleatorio. Debajo, separada, la misma navegación flotante global de BLOOM. |
 | **Reproductor compacto** | Píldora de 64 dp encima de la navegación, con portada, título, artista, pausa/play y siguiente; tocarla abre el reproductor completo; se oculta si no hay pista seleccionada. |
 | **Navegación** | Overlay flotante transparente sobre el contenido con dos píldoras independientes: Inicio / Música / Playlists / Buscar y Ajustes, sin etiquetas de texto, con estado seleccionado discreto (icono negro + punto), superficie blanca translúcida con desenfoque sutil individual y sombra discreta. El contenido se desplaza por detrás y las listas reservan espacio inferior para que la última fila quede visible. |
@@ -324,9 +324,10 @@ exactas y variantes derivadas:
 | `assets/images/cover_placeholder.png` | 600×600 RGBA | Sustitución neutral de portada (marca original en gris `#D4D4D4` sobre `#F5F5F5`). |
 | `assets/fonts/Inter-Variable.ttf` + `OFL.txt` | — | Tipografía Inter (SIL OFL 1.1). |
 
-- **Ajustes:** tres tarjetas `#F5F5F5` con radio 20 dp, borde `#EEEEEE`, padding
-  interior 16/14 dp y títulos dentro de cada tarjeta; el logo de la sección
-  Aplicación se muestra con `bloom_logo_dark.png` dentro de un contenedor
+- **Ajustes:** tres tarjetas `#F5F5F5` con radio 20 dp, borde `#EEEEEE`,
+  padding interior 16/14 dp y encabezados externos encima de cada tarjeta
+  (Biblioteca musical, Historial y Acerca de); el logo de la sección
+  Acerca de se muestra con `bloom_logo_dark.png` dentro de un contenedor
   blanco de 52×52 dp, radio 14 dp y borde `#EEEEEE` (sin fondo negro).
 - **Launcher Android:** `flutter_launcher_icons` genera `launcher_icon`
   (fondo `#FFFFFF`, foreground oscuro, capa monochrome) y los mipmaps legados.
@@ -365,7 +366,7 @@ flutter analyze --fatal-infos
 flutter test --coverage
 ```
 
-La suite cubre tres niveles (146 pruebas automatizadas):
+La suite cubre tres niveles (149 pruebas automatizadas):
 
 - **Unitarias:** popularidad y límites, umbral de reproducción válida (una vez
   por sesión, canciones cortas, configurable), formatos técnicos sin valores
@@ -381,9 +382,11 @@ La suite cubre tres niveles (146 pruebas automatizadas):
   completo con sus controles y progreso, transición Hero del reproductor,
   actualización del compacto ante
   cambios externos del motor, playlists de extremo a extremo, búsqueda con
-  debounce e historial, ajustes en tarjetas (estructura, estilos, historial,
-  permiso bloqueado, explorando, resoluciones 320×720/360×800/393×852 y fuentes
-  ampliadas) y teclado abierto sin desbordes.
+  debounce e historial, Inicio con tarjetas compactas 2×3 (portadas pequeñas,
+  geometría, textos truncados, reproducción de canción/playlist y resoluciones),
+  ajustes en tarjetas con encabezados externos y sección Acerca de (estructura,
+  estilos, historial, permiso bloqueado, explorando, resoluciones
+  320×720/360×800/393×852 y fuentes ampliadas) y teclado abierto sin desbordes.
 - **Marca y recursos Android** (`test/brand/`): ejecutan el verificador de
   identidad gráfica para impedir regresiones de transparencia, iconos Flutter
   obsoletos, fondo negro del launcher, `roundIcon` ausente, icono de

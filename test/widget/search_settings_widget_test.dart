@@ -148,7 +148,7 @@ void main() {
   );
 
   testWidgets(
-    'ajustes: permiso, reescaneo, historial e información de la aplicación',
+    'ajustes: permiso, reescaneo, historial e información de Acerca de',
     (tester) async {
       final harness = await pumpBloom(
         tester,
@@ -214,7 +214,7 @@ void main() {
       expect(harness.device.scans, 2);
       expect(await harness.db.songsDao.countAvailable(), 3);
 
-      // Aplicación: logo, nombre, versión y descripción.
+      // Acerca de: logo, nombre, versión y descripción.
       final settingsScroll = find.byType(Scrollable).first;
       await tester.scrollUntilVisible(
         find.text('BLOOM'),
@@ -222,7 +222,8 @@ void main() {
         scrollable: settingsScroll,
       );
       await tester.pumpAndSettle();
-      expect(find.text('Aplicación'), findsOneWidget);
+      expect(find.text('Acerca de'), findsOneWidget);
+      expect(find.text('Aplicación'), findsNothing);
       expect(find.text('BLOOM'), findsOneWidget);
       expect(find.textContaining('Versión'), findsOneWidget);
       expect(
@@ -256,7 +257,7 @@ void main() {
     expect(harness.device.scans, 1);
   });
 
-  testWidgets('ajustes: tres tarjetas redondeadas con títulos internos', (
+  testWidgets('ajustes: tres tarjetas redondeadas con encabezados externos', (
     tester,
   ) async {
     final harness = await pumpBloom(
@@ -271,20 +272,36 @@ void main() {
     await tester.pumpAndSettle();
 
     const sections = [
-      ('settings-section-library', 'Biblioteca musical'),
-      ('settings-section-history', 'Historial'),
-      ('settings-section-app', 'Aplicación'),
+      (
+        'settings-section-library',
+        'settings-title-library',
+        'Biblioteca musical',
+      ),
+      ('settings-section-history', 'settings-title-history', 'Historial'),
+      ('settings-section-app', 'settings-title-about', 'Acerca de'),
     ];
-    for (final (key, title) in sections) {
+    for (final (key, titleKey, title) in sections) {
       final card = find.byKey(ValueKey(key));
+      final header = find.byKey(ValueKey(titleKey));
       expect(card, findsOneWidget, reason: key);
-      // El título de cada sección vive dentro de su propia tarjeta.
+      expect(header, findsOneWidget, reason: titleKey);
+      // El encabezado está fuera de la tarjeta y no se duplica dentro.
+      expect(
+        find.descendant(of: header, matching: find.text(title)),
+        findsOneWidget,
+        reason: '$title en $titleKey',
+      );
       expect(
         find.descendant(of: card, matching: find.text(title)),
-        findsOneWidget,
-        reason: '$title dentro de $key',
+        findsNothing,
+        reason: '$title fuera de $key',
       );
       expect(find.text(title), findsOneWidget, reason: 'sin duplicar $title');
+      expect(
+        tester.getRect(header).bottom,
+        lessThanOrEqualTo(tester.getRect(card).top),
+        reason: '$title encima de $key',
+      );
 
       final container = find
           .descendant(of: card, matching: find.byType(Container))
@@ -319,23 +336,36 @@ void main() {
         reason: key,
       );
     }
+    expect(find.text('Aplicación'), findsNothing);
 
     // Separación y márgenes del ListView.
     final library = tester.getRect(
       find.byKey(const ValueKey('settings-section-library')),
     );
+    final libraryTitle = tester.getRect(
+      find.byKey(const ValueKey('settings-title-library')),
+    );
     final history = tester.getRect(
       find.byKey(const ValueKey('settings-section-history')),
+    );
+    final historyTitle = tester.getRect(
+      find.byKey(const ValueKey('settings-title-history')),
     );
     final app = tester.getRect(
       find.byKey(const ValueKey('settings-section-app')),
     );
+    final appTitle = tester.getRect(
+      find.byKey(const ValueKey('settings-title-about')),
+    );
     expect(library.left, 20);
     expect(library.right, 360 - 20);
-    expect(history.top - library.bottom, inInclusiveRange(14, 16));
-    expect(app.top - history.bottom, inInclusiveRange(14, 16));
+    expect(library.top - libraryTitle.bottom, closeTo(8, 0.5));
+    expect(history.top - historyTitle.bottom, closeTo(8, 0.5));
+    expect(app.top - appTitle.bottom, closeTo(8, 0.5));
+    expect(historyTitle.top - library.bottom, inInclusiveRange(14, 16));
+    expect(appTitle.top - history.bottom, inInclusiveRange(14, 16));
     final titleRect = tester.getRect(find.text('Ajustes'));
-    expect(library.top - titleRect.bottom, inInclusiveRange(18, 20));
+    expect(libraryTitle.top - titleRect.bottom, inInclusiveRange(18, 20));
     expect(tester.takeException(), isNull);
   });
 

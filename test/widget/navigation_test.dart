@@ -1,5 +1,7 @@
 import 'package:bloom/app/app_theme.dart';
 import 'package:bloom/features/home/presentation/home_page.dart';
+import 'package:bloom/features/music_library/domain/song.dart';
+import 'package:bloom/features/playlists/data/drift_playlist_repository.dart';
 import 'package:bloom/features/music_library/presentation/music_page.dart';
 import 'package:bloom/shared/widgets/bloom_floating_surface.dart';
 import 'package:bloom/shared/widgets/song_tile.dart';
@@ -10,6 +12,33 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/test_harness.dart';
+
+Future<void> _recordValidPlay(
+  BloomHarness harness, {
+  required int songId,
+  int? playlist,
+  required int at,
+}) async {
+  final session = await harness.db.playbackDao.createSession(
+    songId: songId,
+    playlistId: playlist,
+    startedAtMs: at - 1000,
+  );
+  await harness.db.playbackDao.countValidPlay(
+    sessionId: session,
+    songId: songId,
+    listenedMs: 30000,
+    completed: false,
+    playedAtMs: at,
+  );
+}
+
+Finder _topCards() => find.byWidgetPredicate((widget) {
+  final key = widget.key;
+  if (key is! ValueKey<String>) return false;
+  return key.value.startsWith('home-top-song-') ||
+      key.value.startsWith('home-top-playlist-');
+});
 
 void main() {
   testWidgets('estado vacío sin permiso: explica y solicita acceso', (
@@ -302,6 +331,268 @@ void main() {
         tester.getRect(lastTile).bottom,
         lessThanOrEqualTo(tester.getRect(mainPill).top),
       );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Más escuchadas usa tarjetas horizontales compactas en 2x3', (
+    tester,
+  ) async {
+    final base = sampleScannedSongs(count: 8);
+    final longTitle =
+        'Un título extremadamente largo que debe truncarse en la tarjeta';
+    final longArtist =
+        'Un artista con un nombre igualmente extenso que debe truncarse';
+    final scanned = [
+      ScannedSong(
+        sourceId: base[0].sourceId,
+        contentUri: base[0].contentUri,
+        title: longTitle,
+        artist: longArtist,
+        album: base[0].album,
+        fileName: base[0].fileName,
+        durationMs: base[0].durationMs,
+        mimeType: base[0].mimeType,
+        fileSize: base[0].fileSize,
+        modifiedAt: base[0].modifiedAt,
+      ),
+      ...base.sublist(1),
+    ];
+    final harness = await pumpBloom(tester, songs: scanned);
+    final all = await harness.db.songsDao.getAvailableSongs();
+    final longSong = all.firstWhere((song) => song.title == longTitle);
+    final others = all.where((song) => song.id != longSong.id).take(5).toList();
+    final topSix = [longSong, ...others];
+    for (var i = 0; i < topSix.length; i++) {
+      for (var n = 0; n < 6 - i; n++) {
+        await _recordValidPlay(
+          harness,
+          songId: topSix[i].id,
+          at: 100 + i * 20 + n,
+        );
+      }
+    }
+    await tester.pumpAndSettle();
+
+    expect(find.text('Más escuchadas'), findsOneWidget);
+    final cards = _topCards();
+    expect(cards, findsNWidgets(6));
+    final rects = [
+      for (final song in topSix)
+        tester.getRect(find.byKey(ValueKey('home-top-song-${song.id}'))),
+    ];
+    // Dos columnas, tres filas, alturas uniformes y separación de 12 dp.
+    const expectedWidth = (360 - 40 - 12) / 2;
+    for (final rect in rects) {
+      expect(rect.width, closeTo(expectedWidth, 0.1));
+      expect(rect.height, closeTo(78, 0.1));
+    }
+    final rowTops = rects.map((rect) => rect.top).toSet().toList()..sort();
+    expect(rowTops, hasLength(3));
+    expect(rects[0].left, closeTo(20, 0.1));
+    expect(rects[1].left, closeTo(20 + expectedWidth + 12, 0.1));
+    expect(rects[1].left - rects[0].right, closeTo(12, 0.1));
+    expect(rowTops[1] - rowTops[0], closeTo(78 + 12, 0.1));
+    expect(rowTops[2] - rowTops[1], closeTo(78 + 12, 0.1));
+    expect(rects[0].top, closeTo(rects[1].top, 0.1));
+    expect(rects[2].top, closeTo(rects[3].top, 0.1));
+    expect(rects[4].top, closeTo(rects[5].top, 0.1));
+
+    // Portadas cuadradas pequeñas, a la izquierda del texto.
+    final firstCard = find.byKey(ValueKey('home-top-song-${longSong.id}'));
+    final artwork = find.byKey(
+      ValueKey('home-top-artwork-song-${longSong.id}'),
+    );
+    expect(artwork, findsOneWidget);
+    final artworkRect = tester.getRect(artwork);
+    expect(artworkRect.width, inInclusiveRange(44, 56));
+    expect(artworkRect.height, closeTo(artworkRect.width, 0.1));
+    expect(artworkRect.width, lessThan(rects[0].width / 2));
+    expect(artworkRect.left, closeTo(rects[0].left + 9, 0.1));
+
+    final titleFinder = find.descendant(
+      of: firstCard,
+      matching: find.text(longTitle),
+    );
+    final subtitleFinder = find.descendant(
+      of: firstCard,
+      matching: find.text(longArtist),
+    );
+    expect(titleFinder, findsOneWidget);
+    expect(subtitleFinder, findsOneWidget);
+    final titleRect = tester.getRect(titleFinder);
+    final subtitleRect = tester.getRect(subtitleFinder);
+    expect(titleRect.left, greaterThanOrEqualTo(artworkRect.right + 7));
+    expect(titleRect.left, closeTo(subtitleRect.left, 0.1));
+    expect(subtitleRect.top, greaterThanOrEqualTo(titleRect.bottom));
+    expect(titleRect.right, lessThanOrEqualTo(rects[0].right - 8));
+
+    final texts = tester
+        .widgetList<Text>(
+          find.descendant(of: firstCard, matching: find.byType(Text)),
+        )
+        .toList();
+    expect(texts, hasLength(2));
+    expect(texts[0].maxLines, 1);
+    expect(texts[0].overflow, TextOverflow.ellipsis);
+    expect(texts[0].style!.fontSize, 13);
+    expect(texts[0].style!.fontWeight, FontWeight.w600);
+    expect(texts[0].textAlign, isNot(TextAlign.right));
+    expect(texts[1].maxLines, 1);
+    expect(texts[1].overflow, TextOverflow.ellipsis);
+    expect(texts[1].style!.fontSize, 12);
+    expect(texts[1].style!.color, BloomColors.textSecondary);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Más escuchadas conserva reproducción de canciones y playlists', (
+    tester,
+  ) async {
+    final harness = await pumpBloom(
+      tester,
+      songs: sampleScannedSongs(count: 8),
+    );
+    final songs = await harness.db.songsDao.getAvailableSongs();
+    final repo = DriftPlaylistRepository(harness.db);
+    final playlistId = await repo.createPlaylist('Top playlist');
+    await repo.addSongs(playlistId, [songs[3].id]);
+
+    await _recordValidPlay(harness, songId: songs[1].id, at: 100);
+    await _recordValidPlay(harness, songId: songs[1].id, at: 200);
+    await _recordValidPlay(harness, songId: songs[1].id, at: 300);
+    await _recordValidPlay(harness, songId: songs[0].id, at: 400);
+    for (var i = 0; i < 3; i++) {
+      await _recordValidPlay(
+        harness,
+        songId: songs[3].id,
+        playlist: playlistId,
+        at: 500 + i,
+      );
+    }
+    await tester.pumpAndSettle();
+
+    final playlistCard = find.byKey(ValueKey('home-top-playlist-$playlistId'));
+    final songCard = find.byKey(ValueKey('home-top-song-${songs[1].id}'));
+    expect(playlistCard, findsOneWidget);
+    expect(
+      find.byKey(ValueKey('home-top-artwork-playlist-$playlistId')),
+      findsOneWidget,
+    );
+    expect(songCard, findsOneWidget);
+    expect(
+      find.byKey(ValueKey('home-top-artwork-song-${songs[1].id}')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: playlistCard, matching: find.text('Top playlist')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: playlistCard, matching: find.text('1 canción')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: songCard, matching: find.text('Artista 2')),
+      findsOneWidget,
+    );
+
+    await tester.tap(playlistCard);
+    await tester.pumpAndSettle();
+    expect(harness.playback.lastOrigin, PlaybackOrigin.home);
+    expect(harness.playback.lastPlaylistId, playlistId);
+    expect(harness.playback.lastQueue!.single.title, 'Pista 04');
+
+    await tester.ensureVisible(songCard);
+    await tester.tap(songCard);
+    await tester.pumpAndSettle();
+    expect(harness.playback.lastOrigin, PlaybackOrigin.home);
+    expect(harness.playback.lastQueue!.map((t) => t.title).toList(), [
+      'Pista 04',
+      'Pista 02',
+      'Pista 01',
+    ]);
+    expect(harness.playback.lastStartIndex, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'Más escuchadas se adapta a resoluciones y texto ampliado sin overflow',
+    (tester) async {
+      final harness = await pumpBloom(
+        tester,
+        songs: sampleScannedSongs(count: 6),
+      );
+      final songs = await harness.db.songsDao.getAvailableSongs();
+      for (var i = 0; i < songs.length; i++) {
+        for (var n = 0; n < songs.length - i; n++) {
+          await _recordValidPlay(
+            harness,
+            songId: songs[i].id,
+            at: 100 + i * 10 + n,
+          );
+        }
+      }
+      await tester.pumpAndSettle();
+
+      Future<void> checkGrid(double width, double height) async {
+        final scrollable = find
+            .descendant(
+              of: find.byType(HomePage),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        tester.state<ScrollableState>(scrollable).position.jumpTo(0);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '${width}x$height');
+        expect(_topCards(), findsNWidgets(6));
+        final rects = [
+          for (final song in songs)
+            tester.getRect(find.byKey(ValueKey('home-top-song-${song.id}'))),
+        ];
+        for (final rect in rects) {
+          expect(rect.height, inInclusiveRange(72, 80));
+        }
+        for (final song in songs) {
+          final art = tester.getRect(
+            find.byKey(ValueKey('home-top-artwork-song-${song.id}')),
+          );
+          expect(art.width, inInclusiveRange(44, 56));
+          expect(art.height, closeTo(art.width, 0.1));
+        }
+        final tops = rects.map((r) => r.top).toSet()
+          ..removeWhere((top) => !rects.any((r) => (r.top - top).abs() < 0.1));
+        expect(tops, hasLength(3));
+        final lefts = rects.map((r) => r.left).toSet();
+        expect(lefts, hasLength(2));
+        await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('home-see-more')),
+          120,
+          scrollable: scrollable,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('home-see-more')), findsOneWidget);
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'scroll ${width}x$height',
+        );
+      }
+
+      for (final (width, height) in [
+        (320.0, 720.0),
+        (360.0, 800.0),
+        (393.0, 852.0),
+      ]) {
+        tester.view.physicalSize = Size(width * 2, height * 2);
+        await tester.pumpAndSettle();
+        await checkGrid(width, height);
+      }
+
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = const Size(640, 1440); // 320 x 720
+      await tester.pumpAndSettle();
+      await checkGrid(320, 720);
       expect(tester.takeException(), isNull);
     },
   );

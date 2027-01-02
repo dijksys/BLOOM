@@ -19,7 +19,7 @@ Resultado local con Flutter 3.50.4 / Dart 3.14.4:
 - `dart format --output=none --set-exit-if-changed .` → 0 archivos sin formatear.
 - `flutter analyze --fatal-infos` → **No issues found**.
 - `dart run tool/verify_brand_assets.dart` → **Identidad gráfica válida**.
-- `flutter test --coverage` → **146 pruebas, todas correctas** (cobertura de
+- `flutter test --coverage` → **149 pruebas, todas correctas** (cobertura de
   líneas de `lcov.info`: ~54,3 %; incluye código generado y widgets no
   ejercitados en pruebas).
 - `flutter build apk --debug` → APK generada correctamente.
@@ -128,20 +128,30 @@ estados), en una superficie de 360×800 lógicos (Moto G34).
   canciones y playlists, reproducción desde resultados, abrir playlist, botón
   de reproducir playlist, limpiar consulta, búsquedas recientes, recuperar sin
   duplicar, eliminar entrada, sin resultados.
+- **Inicio**: **Más escuchadas** con tarjetas horizontales compactas en grid
+  2 × 3 (máximo 6), claves `home-top-song-*` / `home-top-playlist-*` y
+  `home-top-artwork-*` sin colisión entre tipos; portadas de 44–56 dp (52 dp
+  en 360/393), tarjetas de 78 dp de alto, separación de 12 dp, alturas y
+  columnas uniformes, portada a la izquierda y título/subtítulo a la derecha
+  con `maxLines: 1` y ellipsis; reproducción de canción (cola de más
+  escuchadas) y playlist con `PlaybackOrigin.home`; adaptación sin desbordes a
+  320×720, 360×800, 393×852 y `textScaleFactor` 1.5, con **Ver más** accesible.
 - **Ajustes**: tres tarjetas independientes (`settings-section-library`,
-  `settings-section-history`, `settings-section-app`) con títulos dentro de
-  cada una, fondo `#F5F5F5`, radio 20, borde `#EEEEEE` de 1 dp, sin sombra,
-  padding 16/14 dp, `ClipRRect` para el ripple, márgenes y separación;
-  permiso de audio concedido/denegado/bloqueado (abre ajustes del sistema),
-  cantidad de canciones, reescaneo con estado **Explorando…** y fila
-  deshabilitada, cantidad y limpieza del historial (sin búsquedas, una,
-  múltiples, cancelar y confirmar conservando canciones y playlists), logo,
-  nombre, versión y descripción; ausencia de la sección **Reproducción**
-  (`Repetición`, `Reproducción aleatoria`, claves `settings-repeat` y
-  `settings-shuffle`, ningún `Switch`), sin invocar repetición/aleatorio desde
-  Ajustes. Adaptación sin desbordes a 320×720, 360×800, 393×852 y con
-  `textScaleFactor` 1.5. La repetición y el aleatorio se siguen probando en el
-  reproductor completo.
+  `settings-section-history`, `settings-section-app`) con encabezados
+  externos `settings-title-library`, `settings-title-history` y
+  `settings-title-about` encima de cada contenedor (sin títulos dentro ni
+  duplicados; «Aplicación» ya no aparece y «Acerca de» aparece una vez); fondo
+  `#F5F5F5`, radio 20, borde `#EEEEEE` de 1 dp, sin sombra, padding 16/14 dp,
+  `ClipRRect` para el ripple, márgenes y separación; permiso de audio
+  concedido/denegado/bloqueado (abre ajustes del sistema), cantidad de
+  canciones, reescaneo con estado **Explorando…** y fila deshabilitada,
+  cantidad y limpieza del historial (sin búsquedas, una, múltiples, cancelar y
+  confirmar conservando canciones y playlists), logo, nombre, versión y
+  descripción; ausencia de la sección **Reproducción** (`Repetición`,
+  `Reproducción aleatoria`, claves `settings-repeat` y `settings-shuffle`,
+  ningún `Switch`), sin invocar repetición/aleatorio desde Ajustes. Adaptación
+  sin desbordes a 320×720, 360×800, 393×852 y con `textScaleFactor` 1.5. La
+  repetición y el aleatorio se siguen probando en el reproductor completo.
 - **Teclado**: con `viewInsets` simulando teclado se oculta la barra inferior,
   no hay desbordamientos y al cerrarlo vuelve la navegación.
 
@@ -511,3 +521,27 @@ estado de reproducción (`Raindance (feat. Tems)`).
   nuevamente** actualizó la última actualización de `18:31` a `18:32`
   manteniendo 18 canciones; **Limpiar historial de búsquedas** abrió el diálogo
   de confirmación con el aviso de conservar canciones, playlists y estadísticas.
+
+
+### 3.11 Verificación física de la quinta iteración (Inicio compacto y Ajustes)
+
+Realizada sobre el Moto G34 5G (Android 15 / API 35) con `adb install -r` sin
+`pm clear` ni desinstalación; se conservaron 18 canciones, 3 playlists y la
+reproducción de `Raindance (feat. Tems)`.
+
+- **Inicio / Más escuchadas:** captura real a 720×1600 con las seis tarjetas
+  horizontales en 2 columnas × 3 filas, portada pequeña a la izquierda y
+  título/secundario truncados a la derecha; el grid compacto deja **Mis
+  canciones** y **Ver más** visibles en la primera pantalla. Al tocar una
+  tarjeta de canción cambió la pista activa en la sesión multimedia
+  (`AUD-20260912-WA0054`) y el mini reproductor se actualizó; **Ver más** abrió
+  la sección **Música**. El dispositivo no tenía playlists entre sus seis
+  elementos más escuchados, por lo que la pulsación de una tarjeta de playlist
+  quedó cubierta por las pruebas automatizadas y no se forzaron datos de
+  reproducción para provocarla.
+- **Ajustes:** capturas reales muestran **Biblioteca musical**, **Historial** y
+  **Acerca de** como encabezados externos encima de sus tarjetas redondeadas
+  `#F5F5F5`; «Aplicación» ya no aparece. Tras desplazar hasta el final, la
+  tarjeta **Acerca de** (logo, BLOOM, versión y descripción) queda
+  completamente visible por encima del mini reproductor y de las píldoras.
+  No se modificaron preferencias ni datos durante la prueba.
