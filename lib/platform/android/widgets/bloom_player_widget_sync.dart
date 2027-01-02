@@ -4,42 +4,34 @@ import 'package:home_widget/home_widget.dart';
 
 /// Instantánea ligera del reproductor para el Home Widget nativo de Android.
 ///
-/// No contiene la cola ni la posición: el widget 2×1 solo necesita identidad,
-/// estado y portada, y las acciones se resuelven contra la MediaSession real.
+/// No contiene la cola, la posición ni el estado de reproducción: el widget
+/// 2×1 solo muestra identidad y portada; el estado se consulta en la
+/// MediaSession real desde el reproductor flotante.
 class PlayerWidgetSnapshot {
   const PlayerWidgetSnapshot({
     required this.hasTrack,
     this.songId,
     this.title = '',
     this.artist = '',
-    required this.isPlaying,
     this.artworkPath,
     this.durationMs = 0,
     this.technicalInfo = '',
   });
 
-  static const empty = PlayerWidgetSnapshot(hasTrack: false, isPlaying: false);
+  static const empty = PlayerWidgetSnapshot(hasTrack: false);
 
   final bool hasTrack;
   final int? songId;
   final String title;
   final String artist;
-  final bool isPlaying;
   final String? artworkPath;
   final int durationMs;
   final String technicalInfo;
 
   /// Firma de los datos que el widget muestra. Excluye la posición para no
   /// actualizar el AppWidget en cada tick del reproductor.
-  String get signature => jsonEncode([
-    hasTrack,
-    songId,
-    title,
-    artist,
-    isPlaying,
-    artworkPath,
-    technicalInfo,
-  ]);
+  String get signature =>
+      jsonEncode([hasTrack, songId, title, artist, artworkPath, technicalInfo]);
 }
 
 /// Contrato inyectable para que el handler no dependa de Android/HomeWidget.
@@ -86,7 +78,6 @@ class HomeWidgetPlayerWidgetPublisher implements PlayerWidgetPublisher {
       'bloom_track_id': snapshot.songId ?? 0,
       'bloom_track_title': snapshot.title,
       'bloom_track_artist': snapshot.artist,
-      'bloom_is_playing': snapshot.isPlaying,
       'bloom_artwork_path': snapshot.artworkPath ?? '',
       'bloom_duration_ms': snapshot.durationMs,
       'bloom_technical_info': snapshot.technicalInfo,

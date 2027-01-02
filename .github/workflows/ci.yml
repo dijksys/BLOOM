@@ -69,12 +69,17 @@ jobs:
           AAPT2="$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)"
           "$AAPT2" dump xmltree build/app/outputs/flutter-apk/app-debug.apk --file AndroidManifest.xml > /tmp/bloom-manifest.txt
           grep -q "BloomPlayerWidgetProvider" /tmp/bloom-manifest.txt
-          grep -q "BloomPlayerWidgetActionReceiver" /tmp/bloom-manifest.txt
           grep -q "BloomPlayerOverlayActivity" /tmp/bloom-manifest.txt
+          ! grep -q "BloomPlayerWidgetActionReceiver" /tmp/bloom-manifest.txt
           "$AAPT2" dump resources build/app/outputs/flutter-apk/app-debug.apk > /tmp/bloom-resources.txt
           grep -q "xml/bloom_player_widget_info" /tmp/bloom-resources.txt
           grep -q "layout/bloom_player_widget" /tmp/bloom-resources.txt
           grep -q "layout/activity_bloom_player_overlay" /tmp/bloom-resources.txt
+          grep -q "ic_widget_previous" /tmp/bloom-resources.txt
+          grep -q "bg_bloom_overlay_play_button" /tmp/bloom-resources.txt
+          grep -q "id/bloom_overlay_previous" /tmp/bloom-resources.txt
+          grep -q "id/bloom_overlay_play_pause" /tmp/bloom-resources.txt
+          grep -q "id/bloom_overlay_next" /tmp/bloom-resources.txt
 
       - name: Publicar APK de verificación
         uses: actions/upload-artifact@v4

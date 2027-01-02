@@ -62,7 +62,6 @@ void main() {
           songId: 7,
           title: 'Canción',
           artist: 'Artista',
-          isPlaying: true,
           artworkPath: '/tmp/cover.jpg',
           durationMs: 123000,
           technicalInfo: 'MP3 · 320 kbps',
@@ -75,7 +74,6 @@ void main() {
           'bloom_track_id': 7,
           'bloom_track_title': 'Canción',
           'bloom_track_artist': 'Artista',
-          'bloom_is_playing': true,
           'bloom_artwork_path': '/tmp/cover.jpg',
           'bloom_duration_ms': 123000,
           'bloom_technical_info': 'MP3 · 320 kbps',
@@ -85,14 +83,13 @@ void main() {
         await publisher.publish(snapshot);
         expect(updates, 1);
 
-        // Cambios de pista, portada o play/pausa sí actualizan.
+        // Cambios de pista o portada sí actualizan.
         await publisher.publish(
           const PlayerWidgetSnapshot(
             hasTrack: true,
             songId: 8,
             title: 'Otra',
             artist: 'Otro',
-            isPlaying: false,
             artworkPath: '/tmp/other.jpg',
             durationMs: 90000,
             technicalInfo: 'FLAC · 44.1 kHz · 16-bit',
@@ -100,7 +97,7 @@ void main() {
         );
         expect(updates, 2);
         expect(saved['bloom_track_id'], 8);
-        expect(saved['bloom_is_playing'], false);
+        expect(saved.containsKey('bloom_is_playing'), isFalse);
         expect(saved['bloom_artwork_path'], '/tmp/other.jpg');
 
         await publisher.publish(PlayerWidgetSnapshot.empty);
@@ -112,13 +109,12 @@ void main() {
       },
     );
 
-    test('la firma excluye la posición/estado no visual', () {
+    test('la firma excluye duración/posición y solo cambia con lo visible', () {
       const a = PlayerWidgetSnapshot(
         hasTrack: true,
         songId: 1,
         title: 'T',
         artist: 'A',
-        isPlaying: true,
         durationMs: 1000,
       );
       const b = PlayerWidgetSnapshot(
@@ -126,7 +122,6 @@ void main() {
         songId: 1,
         title: 'T',
         artist: 'A',
-        isPlaying: true,
         durationMs: 2000,
       );
       expect(a.signature, b.signature);
@@ -135,7 +130,7 @@ void main() {
         songId: 1,
         title: 'T',
         artist: 'A',
-        isPlaying: false,
+        artworkPath: '/tmp/a.jpg',
         durationMs: 1000,
       );
       expect(a.signature, isNot(c.signature));
@@ -154,7 +149,6 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(fake.snapshots, hasLength(1));
       expect(fake.snapshots.single.hasTrack, isFalse);
-      expect(fake.snapshots.single.isPlaying, isFalse);
 
       await handler.setRepeat(PlaybackRepeatMode.off);
       await Future<void>.delayed(Duration.zero);
@@ -194,7 +188,6 @@ void main() {
         fake.gate!.complete();
         await Future<void>.delayed(const Duration(milliseconds: 10));
         expect(fake.snapshots, hasLength(1));
-        expect(fake.snapshots.single.isPlaying, isFalse);
         expect(handler.playbackState.value.controls, isNotEmpty);
       },
     );

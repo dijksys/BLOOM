@@ -4,9 +4,13 @@
     <string name="bloom_widget_description">Reproductor compacto de BLOOM</string>
     <string name="bloom_widget_empty_title">BLOOM</string>
     <string name="bloom_widget_empty_subtitle">Tu música local</string>
-    <string name="bloom_widget_play">Reproducir</string>
-    <string name="bloom_widget_pause">Pausar</string>
-    <string name="bloom_widget_next">Siguiente</string>
+    <string name="bloom_widget_open">Abrir reproductor de BLOOM</string>
+    <string name="bloom_widget_unknown_artist">Artista desconocido</string>
+    <string name="bloom_widget_untitled">Audio sin título</string>
     <string name="bloom_overlay_close">Cerrar reproductor</string>
     <string name="bloom_overlay_header">REPRODUCIENDO</string>
+    <string name="bloom_overlay_previous">Anterior</string>
+    <string name="bloom_overlay_play">Reproducir</string>
+    <string name="bloom_overlay_pause">Pausar</string>
+    <string name="bloom_overlay_next">Siguiente</string>
 </resources>

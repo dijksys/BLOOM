@@ -159,13 +159,16 @@ estados), en una superficie de 360×800 lógicos (Moto G34).
   tiempos, centrada, por encima de los controles y sin desplazarse al fondo en
   320×720, 360×800 y 393×852.
 - **Widget Android / sincronización**: `player_widget_publisher_test.dart`
-  verifica las ocho claves `bloom_*`, deduplicación por firma, estado vacío,
-  error del publisher que no interrumpe la reproducción y cambios no visuales
-  sin actualizaciones duplicadas; `android_widget_config_test.dart` valida
-  manifiesto, `AppWidgetProvider`, `targetCellWidth=2`/`targetCellHeight=1`,
-  `updatePeriodMillis=0`, layout horizontal, IDs de RemoteViews, overlay sin
-  controles redundantes, tema translúcido, `home_widget: ^0.11.0`, ausencia de
-  `SYSTEM_ALERT_WINDOW` y presencia de los archivos Kotlin/placeholder.
+  verifica las claves `bloom_*` sin `isPlaying`, deduplicación por firma,
+  estado vacío, error del publisher que no interrumpe la reproducción y cambios
+  no visuales sin actualizaciones duplicadas; `android_widget_config_test.dart`
+  valida manifiesto sin `BloomPlayerWidgetActionReceiver`, `AppWidgetProvider`,
+  `targetCellWidth=2`/`targetCellHeight=1`, `updatePeriodMillis=0`, widget sin
+  controles, único `PendingIntent` en `bloom_widget_root`, overlay con
+  Anterior/Play-Pausa/Siguiente junto al resto de IDs, tema translúcido,
+  `home_widget: ^0.11.0`, ausencia de `SYSTEM_ALERT_WINDOW`, `sourceBounds` y
+  llamadas `transportControls` en la Activity, y presencia/eliminación de los
+  archivos Kotlin y recursos.
 
 ### 2.4 Marca y recursos Android (`test/brand/`)
 
@@ -601,3 +604,39 @@ datos locales.
 - **Estado vacío del widget:** se observó el estado sin pista (BLOOM / Tu
   música local, controles atenuados) al no estar aún disponible la instantánea.
   El estado vacío del overlay no se validó visualmente en el dispositivo.
+
+
+### 3.13 Verificación física de la séptima iteración (widget informativo + overlay expandible)
+
+Realizada sobre el Moto G34 5G (Android 15 / API 35, conexión
+`10.49.108.62:39417`) con `adb install -r` sin `pm clear` ni desinstalación.
+
+- **Widget 2 × 1 informativo:** se observó en el escritorio con portada real,
+  título y artista (sin controles ni columna de botones), más ancho útil para
+  los metadatos; en estado vacío mostró placeholder, `BLOOM` y
+  `Tu música local`. El widget existente se actualizó sin recrearlo.
+- **Apertura desde el widget:** al pulsar la superficie se abrió
+  `BloomPlayerOverlayActivity` sobre el launcher; la tarjeta apareció en la
+  zona inferior cubriendo por completo el widget (y=730–1577 px sobre un widget
+  en y≈1190–1338 px), en lugar del fallback centrado anterior. Se confirmó que
+  `Intent.sourceBounds` llega a la Activity usando `PendingIntent` mutable con
+  Intent explícito (Android 15 ignora el fill-in `sourceBounds` si es
+  inmutable).
+- **Controles del overlay:** la tarjeta muestra Anterior, Play/Pausa central
+  circular negro con icono blanco y Siguiente, además de portada, título,
+  artista, SeekBar, tiempos y calidad técnica. Play/Pausa cambió el estado real
+  de `MediaSession` (`PAUSED ↔ PLAYING`) y el icono; Siguiente cambió la pista
+  y actualizó portada/título/artista/duración/calidad; Anterior cambió la pista
+  respetando la lógica existente. Los cambios se reflejaron en
+  `dumpsys media_session`.
+- **Cierre y animación inversa:** una captura intermedia del cierre con chevron
+  muestra la tarjeta reduciéndose y desplazándose hacia el widget con
+  opacidad decreciente; al finalizar, el widget vuelve a quedar completamente
+  visible y la reproducción continúa. La superficie del widget sigue siendo la
+  única zona con `PendingIntent` de apertura; no quedan controles en el widget.
+- **Observación del entorno:** el dispositivo presentó toques fantasma que
+  abrieron apps ajenas y movieron páginas del launcher durante algunas
+  capturas; las pruebas se reintentaron. No se completó físicamente mover el
+  widget a las zonas superior/central para comparar `sourceBounds` en varias
+  posiciones; la lógica de contención/desplazamiento está implementada y el
+  caso inferior real sí se verificó.

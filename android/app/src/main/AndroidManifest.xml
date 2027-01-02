@@ -70,10 +70,6 @@
                 android:resource="@xml/bloom_player_widget_info" />
         </receiver>
 
-        <receiver
-            android:name=".BloomPlayerWidgetActionReceiver"
-            android:exported="false" />
-
         <!-- Reproductor flotante translúcido sobre el escritorio. -->
         <activity
             android:name=".BloomPlayerOverlayActivity"

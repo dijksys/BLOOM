@@ -2,13 +2,19 @@ package com.bloom.bloom
 
 import android.app.Activity
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.support.v4.media.MediaMetadataCompat
+import android.support.v4.media.session.MediaControllerCompat
+import android.support.v4.media.session.PlaybackStateCompat
+import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
@@ -16,9 +22,6 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.TextView
-import android.support.v4.media.MediaMetadataCompat
-import android.support.v4.media.session.MediaControllerCompat
-import android.support.v4.media.session.PlaybackStateCompat
 import es.antonborri.home_widget.HomeWidgetPlugin
 import java.util.Locale
 import kotlin.math.max
@@ -35,6 +38,9 @@ class BloomPlayerOverlayActivity : Activity(), BloomMediaSessionClient.Listener 
     private lateinit var elapsedView: TextView
     private lateinit var durationView: TextView
     private lateinit var technicalView: TextView
+    private lateinit var previousButton: ImageView
+    private lateinit var playPauseButton: ImageView
+    private lateinit var nextButton: ImageView
 
     private val handler = Handler(Looper.getMainLooper())
     private var client: BloomMediaSessionClient? = null
@@ -42,10 +48,16 @@ class BloomPlayerOverlayActivity : Activity(), BloomMediaSessionClient.Listener 
     private var playbackState: PlaybackStateCompat? = null
     private var metadata: MediaMetadataCompat? = null
     private var durationMs = 0L
+    private var artworkSizePx = 0
     private var seeking = false
     private var started = false
     private var closing = false
     private var lastTechnical = ""
+    private var sourceBounds: Rect? = null
+    private var startScaleX = 0.94f
+    private var startScaleY = 0.94f
+    private var startTranslationX = 0f
+    private var startTranslationY = 0f
 
     private val progressTicker = object : Runnable {
         override fun run() {
@@ -56,17 +68,28 @@ class BloomPlayerOverlayActivity : Activity(), BloomMediaSessionClient.Listener 
         }
     }
 
+    private val reconnectRunnable = Runnable {
+        if (started && controller == null && !closing) {
+            disconnectSession()
+            connectSession()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureWindow()
         setContentView(R.layout.activity_bloom_player_overlay)
         bindViews()
-        applyDimensions()
+        setupControls()
+        sourceBounds = intent?.sourceBounds?.let { Rect(it) }
         showEmptyState()
+        applyDimensions()
         scrim.alpha = 0f
         card.alpha = 0f
-        card.scaleX = 0.94f
-        card.scaleY = 0.94f
+        card.translationX = startTranslationX
+        card.translationY = startTranslationY
+        card.scaleX = startScaleX
+        card.scaleY = startScaleY
         scrim.setOnClickListener { dismissOverlay() }
         card.setOnClickListener { }
         findViewById<ImageView>(R.id.bloom_overlay_close).setOnClickListener {
@@ -87,6 +110,7 @@ class BloomPlayerOverlayActivity : Activity(), BloomMediaSessionClient.Listener 
 
                 override fun onStopTrackingTouch(seekBar: SeekBar) {
                     seeking = false
+                    if (controller == null || metadata == null) return
                     val target = seekBar.progress.toLong().coerceIn(0L, max(durationMs, 0L))
                     controller?.transportControls?.seekTo(target)
                 }
@@ -96,13 +120,15 @@ class BloomPlayerOverlayActivity : Activity(), BloomMediaSessionClient.Listener 
             if (isFinishing) return@post
             scrim.animate()
                 .alpha(1f)
-                .setDuration(250L)
+                .setDuration(OPEN_DURATION_MS)
                 .start()
             card.animate()
                 .alpha(1f)
+                .translationX(0f)
+                .translationY(0f)
                 .scaleX(1f)
                 .scaleY(1f)
-                .setDuration(250L)
+                .setDuration(OPEN_DURATION_MS)
                 .setInterpolator(DecelerateInterpolator())
                 .start()
         }
@@ -129,26 +155,185 @@ class BloomPlayerOverlayActivity : Activity(), BloomMediaSessionClient.Listener 
         elapsedView = findViewById(R.id.bloom_overlay_elapsed)
         durationView = findViewById(R.id.bloom_overlay_duration)
         technicalView = findViewById(R.id.bloom_overlay_technical)
+        previousButton = findViewById(R.id.bloom_overlay_previous)
+        playPauseButton = findViewById(R.id.bloom_overlay_play_pause)
+        nextButton = findViewById(R.id.bloom_overlay_next)
+    }
+
+    private fun setupControls() {
+        previousButton.setOnClickListener {
+            if (controller != null && metadata != null) {
+                controller?.transportControls?.skipToPrevious()
+            }
+        }
+        playPauseButton.setOnClickListener {
+            if (controller != null && metadata != null) {
+                if (isActivePlayback(playbackState)) {
+                    controller?.transportControls?.pause()
+                } else {
+                    controller?.transportControls?.play()
+                }
+            }
+        }
+        nextButton.setOnClickListener {
+            if (controller != null && metadata != null) {
+                controller?.transportControls?.skipToNext()
+            }
+        }
+    }
+
+    private fun isActivePlayback(state: PlaybackStateCompat?): Boolean =
+        when (state?.state) {
+            PlaybackStateCompat.STATE_PLAYING,
+            PlaybackStateCompat.STATE_BUFFERING,
+            PlaybackStateCompat.STATE_CONNECTING,
+            -> true
+            else -> false
+        }
+
+    private fun updateTransportControls() {
+        val enabled = controller != null && metadata != null && !closing
+        val active = isActivePlayback(playbackState)
+        playPauseButton.setImageResource(
+            if (active) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
+        )
+        val playDescription = getString(
+            if (active) R.string.bloom_overlay_pause else R.string.bloom_overlay_play,
+        )
+        playPauseButton.contentDescription = playDescription
+        for (button in listOf(previousButton, playPauseButton, nextButton)) {
+            button.isEnabled = enabled
+            button.alpha = if (enabled) 1f else 0.35f
+        }
     }
 
     private fun applyDimensions() {
+        positionCardFromWidgetSource()
+    }
+
+    private fun dp(value: Float): Int = BloomWidgetBitmapLoader.dpToPx(this, value)
+
+    private fun systemInsets(): Pair<Int, Int> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val insets = windowManager.currentWindowMetrics.windowInsets
+                .getInsetsIgnoringVisibility(
+                    WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
+                )
+            return insets.top to insets.bottom
+        }
+        val insets = window.decorView.rootWindowInsets
+        return (insets?.systemWindowInsetTop ?: 0) to (insets?.systemWindowInsetBottom ?: 0)
+    }
+
+    private fun setArtworkSize(sizePx: Int) {
+        artworkSizePx = sizePx
+        val params = artwork.layoutParams
+        params.width = sizePx
+        params.height = sizePx
+        artwork.layoutParams = params
+    }
+
+    /**
+     * Calcula tamaño y posición de la tarjeta a partir del rectángulo real del
+     * widget (Intent.sourceBounds), con desplazamiento inferior discreto y
+     * cobertura completa del widget cuando el espacio seguro lo permite.
+     */
+    private fun positionCardFromWidgetSource() {
         val metrics = resources.displayMetrics
-        val margin = BloomWidgetBitmapLoader.dpToPx(this, 20f)
-        val width = min(
-            BloomWidgetBitmapLoader.dpToPx(this, 280f),
-            max(BloomWidgetBitmapLoader.dpToPx(this, 220f), metrics.widthPixels - margin * 2),
-        )
-        val layoutParams = card.layoutParams as FrameLayout.LayoutParams
-        layoutParams.width = width
-        card.layoutParams = layoutParams
-        val cover = min(
-            BloomWidgetBitmapLoader.dpToPx(this, 184f),
-            max(BloomWidgetBitmapLoader.dpToPx(this, 120f), width - BloomWidgetBitmapLoader.dpToPx(this, 40f)),
-        )
-        val coverParams = artwork.layoutParams
-        coverParams.width = cover
-        coverParams.height = cover
-        artwork.layoutParams = coverParams
+        val screenWidth = metrics.widthPixels
+        val screenHeight = metrics.heightPixels
+        val rootLocation = IntArray(2)
+        findViewById<View>(R.id.bloom_overlay_root).getLocationOnScreen(rootLocation)
+        val source = sourceBounds?.let {
+            Rect(
+                it.left - rootLocation[0],
+                it.top - rootLocation[1],
+                it.right - rootLocation[0],
+                it.bottom - rootLocation[1],
+            )
+        }
+        val margin = dp(16f)
+        val baseWidth = dp(280f)
+        val maxWidth = max(1, screenWidth - margin * 2)
+        val sourceWidth = source?.width() ?: 0
+        val desiredWidth = max(baseWidth, sourceWidth)
+        val cardWidth = desiredWidth.coerceAtMost(maxWidth)
+            .coerceAtLeast(min(baseWidth, maxWidth))
+
+        val (insetTop, insetBottom) = systemInsets()
+        val safeTop = insetTop + dp(12f)
+        val safeBottom = screenHeight - insetBottom - dp(12f)
+        val maxCardHeight = max(1, safeBottom - safeTop)
+
+        val maxCover = min(dp(164f), max(dp(132f), cardWidth - dp(40f)))
+        val minCover = min(dp(132f), maxCover)
+        var cover = maxCover
+        var cardHeight = measureCardHeight(cardWidth, cover)
+        while (cardHeight > maxCardHeight && cover > minCover) {
+            cover = max(minCover, cover - dp(8f))
+            cardHeight = measureCardHeight(cardWidth, cover)
+        }
+        cardHeight = max(1, cardHeight)
+
+        val desiredCenterX = source?.centerX() ?: (screenWidth / 2)
+        val minLeft = margin
+        val maxLeft = max(minLeft, screenWidth - margin - cardWidth)
+        val cardLeft = (desiredCenterX - cardWidth / 2).coerceIn(minLeft, maxLeft)
+
+        val shift = dp(20f)
+        val minTop = safeTop
+        val maxTop = max(minTop, safeBottom - cardHeight)
+        val cardTop = if (source != null) {
+            val desiredCenterY = source.centerY() + shift
+            val desiredTop = desiredCenterY - cardHeight / 2
+            val containMin = max(minTop, source.bottom - cardHeight)
+            val containMax = min(maxTop, source.top)
+            if (containMin <= containMax) {
+                desiredTop.coerceIn(containMin, containMax)
+            } else {
+                desiredTop.coerceIn(minTop, maxTop)
+            }
+        } else {
+            val desiredCenterY = screenHeight / 2 + shift
+            (desiredCenterY - cardHeight / 2).coerceIn(minTop, maxTop)
+        }
+
+        val params = card.layoutParams as FrameLayout.LayoutParams
+        params.width = cardWidth
+        params.height = cardHeight
+        params.gravity = Gravity.TOP or Gravity.START
+        params.leftMargin = cardLeft
+        params.topMargin = cardTop
+        card.layoutParams = params
+        card.pivotX = cardWidth / 2f
+        card.pivotY = cardHeight / 2f
+
+        if (source != null && source.width() > 0 && source.height() > 0) {
+            startScaleX = source.width().toFloat() / cardWidth.toFloat()
+            startScaleY = source.height().toFloat() / cardHeight.toFloat()
+            val finalCenterX = cardLeft + cardWidth / 2f
+            val finalCenterY = cardTop + cardHeight / 2f
+            startTranslationX = source.exactCenterX() - finalCenterX
+            startTranslationY = source.exactCenterY() - finalCenterY
+        } else {
+            startScaleX = 0.94f
+            startScaleY = 0.94f
+            startTranslationX = 0f
+            startTranslationY = 0f
+        }
+    }
+
+    private fun measureCardHeight(cardWidth: Int, coverSize: Int): Int {
+        setArtworkSize(coverSize)
+        val params = card.layoutParams as FrameLayout.LayoutParams
+        params.width = cardWidth
+        params.height = FrameLayout.LayoutParams.WRAP_CONTENT
+        params.gravity = Gravity.TOP or Gravity.START
+        card.layoutParams = params
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(cardWidth, View.MeasureSpec.EXACTLY)
+        val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        card.measure(widthSpec, heightSpec)
+        return card.measuredHeight
     }
 
     override fun onStart() {
@@ -162,6 +347,7 @@ class BloomPlayerOverlayActivity : Activity(), BloomMediaSessionClient.Listener 
     override fun onStop() {
         started = false
         handler.removeCallbacks(progressTicker)
+        handler.removeCallbacks(reconnectRunnable)
         disconnectSession()
         super.onStop()
     }
@@ -184,9 +370,11 @@ class BloomPlayerOverlayActivity : Activity(), BloomMediaSessionClient.Listener 
         client?.disconnect()
         client = null
         controller = null
+        handler.removeCallbacks(reconnectRunnable)
     }
 
     override fun onConnected(controller: MediaControllerCompat) {
+        handler.removeCallbacks(reconnectRunnable)
         this.controller = controller
         playbackState = controller.playbackState
         val currentMetadata = controller.metadata
@@ -196,11 +384,13 @@ class BloomPlayerOverlayActivity : Activity(), BloomMediaSessionClient.Listener 
             showEmptyState()
         }
         updateProgress()
+        updateTransportControls()
     }
 
     override fun onPlaybackStateChanged(state: PlaybackStateCompat?) {
         playbackState = state
         updateProgress()
+        updateTransportControls()
     }
 
     override fun onMetadataChanged(metadata: MediaMetadataCompat?) {
@@ -210,7 +400,8 @@ class BloomPlayerOverlayActivity : Activity(), BloomMediaSessionClient.Listener 
             showEmptyState()
             return
         }
-        val artist = metadata.getString(MediaMetadataCompat.METADATA_KEY_ARTIST).orEmpty()
+        val rawArtist = metadata.getString(MediaMetadataCompat.METADATA_KEY_ARTIST).orEmpty()
+        val artist = rawArtist.ifBlank { getString(R.string.bloom_widget_unknown_artist) }
         titleView.text = title
         artistView.text = artist
         durationMs = metadata.getLong(MediaMetadataCompat.METADATA_KEY_DURATION)
@@ -220,19 +411,26 @@ class BloomPlayerOverlayActivity : Activity(), BloomMediaSessionClient.Listener 
         updateArtwork(metadata)
         refreshTechnical(force = true)
         updateProgress()
+        updateTransportControls()
     }
 
     override fun onConnectionFailed() {
-        showEmptyState()
+        controller = null
+        playbackState = null
+        updateTransportControls()
+        if (metadata == null) showEmptyState()
+        if (started && !closing) {
+            handler.removeCallbacks(reconnectRunnable)
+            handler.postDelayed(reconnectRunnable, 1500L)
+        }
     }
 
     private fun updateArtwork(metadata: MediaMetadataCompat) {
         val bitmap = metadata.getBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART)
             ?: metadata.getBitmap(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON)
-        val targetPx = BloomWidgetBitmapLoader.dpToPx(this, 184f)
+        val targetPx = if (artworkSizePx > 0) artworkSizePx else dp(164f)
         if (bitmap != null) {
-            val scaled = BloomWidgetBitmapLoader.scaleToTarget(bitmap, targetPx)
-            artwork.setImageBitmap(scaled)
+            artwork.setImageBitmap(BloomWidgetBitmapLoader.scaleToTarget(bitmap, targetPx))
             return
         }
         val path = HomeWidgetPlugin.getData(this)
@@ -259,6 +457,7 @@ class BloomPlayerOverlayActivity : Activity(), BloomMediaSessionClient.Listener 
         durationView.text = formatDuration(0L)
         technicalView.text = ""
         lastTechnical = ""
+        updateTransportControls()
     }
 
     private fun refreshTechnical(force: Boolean = false) {
@@ -310,16 +509,20 @@ class BloomPlayerOverlayActivity : Activity(), BloomMediaSessionClient.Listener 
         closing = true
         started = false
         handler.removeCallbacks(progressTicker)
+        handler.removeCallbacks(reconnectRunnable)
+        updateTransportControls()
         scrim.animate()
             .alpha(0f)
-            .setDuration(200L)
+            .setDuration(CLOSE_DURATION_MS)
             .setInterpolator(AccelerateInterpolator())
             .start()
         card.animate()
             .alpha(0f)
-            .scaleX(0.94f)
-            .scaleY(0.94f)
-            .setDuration(200L)
+            .translationX(startTranslationX)
+            .translationY(startTranslationY)
+            .scaleX(startScaleX)
+            .scaleY(startScaleY)
+            .setDuration(CLOSE_DURATION_MS)
             .setInterpolator(AccelerateInterpolator())
             .withEndAction {
                 if (!isFinishing) {
@@ -334,5 +537,10 @@ class BloomPlayerOverlayActivity : Activity(), BloomMediaSessionClient.Listener 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         dismissOverlay()
+    }
+
+    companion object {
+        private const val OPEN_DURATION_MS = 280L
+        private const val CLOSE_DURATION_MS = 240L
     }
 }

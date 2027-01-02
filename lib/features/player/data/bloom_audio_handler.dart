@@ -621,7 +621,6 @@ class BloomAudioHandler extends BaseAudioHandler
             songId: track.songId,
             title: track.title,
             artist: track.artist,
-            isPlaying: _state.playing,
             artworkPath: artworkPath,
             durationMs: _state.duration.inMilliseconds,
             technicalInfo: technical,
