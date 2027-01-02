@@ -297,23 +297,38 @@ void main() {
         reason: '$title fuera de $key',
       );
       expect(find.text(title), findsOneWidget, reason: 'sin duplicar $title');
+      final headerRect = tester.getRect(header);
+      final cardRect = tester.getRect(card);
       expect(
-        tester.getRect(header).bottom,
-        lessThanOrEqualTo(tester.getRect(card).top),
+        headerRect.bottom,
+        lessThanOrEqualTo(cardRect.top),
         reason: '$title encima de $key',
+      );
+      expect(
+        headerRect.left,
+        closeTo(cardRect.left + 16, 0.5),
+        reason: '$title alineado con el contenido de $key',
+      );
+      expect(
+        headerRect.right,
+        lessThanOrEqualTo(cardRect.right - 16 + 0.5),
+        reason: '$title dentro de $key',
       );
 
       final container = find
           .descendant(of: card, matching: find.byType(Container))
           .first;
-      final decoration =
-          tester.widget<Container>(container).decoration! as BoxDecoration;
+      final containerWidget = tester.widget<Container>(container);
+      final decoration = containerWidget.decoration! as BoxDecoration;
+      final foreground = containerWidget.foregroundDecoration! as BoxDecoration;
       expect(decoration.color, BloomColors.subtle, reason: key);
       expect(decoration.borderRadius, BorderRadius.circular(20), reason: key);
-      final border = decoration.border! as Border;
+      expect(foreground.borderRadius, BorderRadius.circular(20), reason: key);
+      final border = foreground.border! as Border;
       expect(border.top.color, BloomColors.border, reason: key);
       expect(border.top.width, 1, reason: key);
       expect(decoration.boxShadow, isNull, reason: key);
+      expect(foreground.boxShadow, isNull, reason: key);
 
       final clip = find
           .descendant(of: card, matching: find.byType(ClipRRect))
@@ -337,6 +352,82 @@ void main() {
       );
     }
     expect(find.text('Aplicación'), findsNothing);
+
+    // Etiquetas alineadas al padding interior de cada tarjeta.
+    final libraryCard = find.byKey(const ValueKey('settings-section-library'));
+    final historyCard = find.byKey(const ValueKey('settings-section-history'));
+    final libraryRect = tester.getRect(libraryCard);
+    final historyRect = tester.getRect(historyCard);
+    const libraryLabels = [
+      'Permiso de audio',
+      'Explorar nuevamente',
+      'Última actualización',
+      'Canciones indexadas',
+    ];
+    for (final label in libraryLabels) {
+      final labelFinder = find.descendant(
+        of: libraryCard,
+        matching: find.text(label),
+      );
+      expect(labelFinder, findsOneWidget, reason: label);
+      final labelWidget = tester.widget<Text>(labelFinder);
+      expect(labelWidget.textAlign, TextAlign.left, reason: label);
+      expect(labelWidget.maxLines, 2, reason: label);
+      expect(
+        tester.getRect(labelFinder).left,
+        closeTo(libraryRect.left + 16, 0.5),
+        reason: label,
+      );
+    }
+    final historyLabel = find.descendant(
+      of: historyCard,
+      matching: find.text('Limpiar historial de búsquedas'),
+    );
+    expect(historyLabel, findsOneWidget);
+    expect(
+      tester.getRect(historyLabel).left,
+      closeTo(historyRect.left + 16, 0.5),
+    );
+
+    // Todos los valores comparten la misma columna derecha.
+    Finder rowValue(String rowKey) => find
+        .descendant(
+          of: find.byKey(ValueKey(rowKey)),
+          matching: find.byType(Text),
+        )
+        .last;
+    expect(find.byKey(const ValueKey('settings-last-updated')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-song-count')), findsOneWidget);
+    final permissionRight = tester
+        .getRect(rowValue('settings-permission'))
+        .right;
+    final valueRows = [
+      'settings-permission',
+      'settings-last-updated',
+      'settings-song-count',
+      'settings-clear-history',
+    ];
+    for (final rowKey in valueRows) {
+      expect(
+        tester.getRect(rowValue(rowKey)).right,
+        closeTo(permissionRight, 1),
+        reason: rowKey,
+      );
+    }
+    final dateValue = tester.widget<Text>(rowValue('settings-last-updated'));
+    expect(dateValue.textAlign, TextAlign.right);
+    expect(dateValue.maxLines, 2);
+    expect(dateValue.overflow, TextOverflow.ellipsis);
+    final historyValue = tester.widget<Text>(
+      rowValue('settings-clear-history'),
+    );
+    expect(historyValue.textAlign, TextAlign.right);
+    final rescanIcon = find.descendant(
+      of: find.byKey(const ValueKey('settings-rescan')),
+      matching: find.byType(Icon),
+    );
+    expect(rescanIcon, findsOneWidget);
+    expect(tester.getRect(rescanIcon).right, closeTo(permissionRight, 1));
 
     // Separación y márgenes del ListView.
     final library = tester.getRect(
@@ -450,6 +541,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('3 búsquedas'), findsOneWidget);
 
+      Finder rowValue(String rowKey) => find
+          .descendant(
+            of: find.byKey(ValueKey(rowKey)),
+            matching: find.byType(Text),
+          )
+          .last;
+      final permissionRight = tester
+          .getRect(rowValue('settings-permission'))
+          .right;
+      expect(
+        tester.getRect(rowValue('settings-clear-history')).right,
+        closeTo(permissionRight, 1),
+        reason: '3 búsquedas alineado con Concedido',
+      );
+
       // Cancelar conserva el historial.
       await tester.tap(find.byKey(const ValueKey('settings-clear-history')));
       await tester.pumpAndSettle();
@@ -467,6 +573,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Sin búsquedas'), findsOneWidget);
+      expect(
+        tester.getRect(rowValue('settings-clear-history')).right,
+        closeTo(permissionRight, 1),
+        reason: 'Sin búsquedas conserva la columna derecha',
+      );
       expect(await harness.db.searchDao.getRecent(), isEmpty);
       expect(await harness.db.songsDao.countAvailable(), 3);
       expect(await harness.db.playlistsDao.countPlaylists(), 1);
@@ -503,9 +614,52 @@ void main() {
         tester.view.physicalSize = Size(width * 2, height * 2);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '${width}x$height');
+        final libraryCard = find.byKey(
+          const ValueKey('settings-section-library'),
+        );
+        expect(libraryCard, findsOneWidget);
+        final cardRect = tester.getRect(libraryCard);
+        final header = find.byKey(const ValueKey('settings-title-library'));
         expect(
-          find.byKey(const ValueKey('settings-section-library')),
-          findsOneWidget,
+          tester.getRect(header).left,
+          closeTo(cardRect.left + 16, 0.5),
+          reason: 'encabezado ${width}x$height',
+        );
+        final permissionLabel = find.descendant(
+          of: libraryCard,
+          matching: find.text('Permiso de audio'),
+        );
+        expect(
+          tester.getRect(permissionLabel).left,
+          closeTo(cardRect.left + 16, 0.5),
+          reason: 'etiqueta ${width}x$height',
+        );
+        final permissionValue = find
+            .descendant(
+              of: find.byKey(const ValueKey('settings-permission')),
+              matching: find.byType(Text),
+            )
+            .last;
+        final songCountValue = find
+            .descendant(
+              of: find.byKey(const ValueKey('settings-song-count')),
+              matching: find.byType(Text),
+            )
+            .last;
+        expect(
+          tester.getRect(songCountValue).right,
+          closeTo(tester.getRect(permissionValue).right, 1),
+          reason: 'valores ${width}x$height',
+        );
+        final rescanIcon = find.descendant(
+          of: find.byKey(const ValueKey('settings-rescan')),
+          matching: find.byType(Icon),
+        );
+        expect(rescanIcon, findsOneWidget);
+        expect(
+          tester.getRect(rescanIcon).right,
+          closeTo(tester.getRect(permissionValue).right, 1),
+          reason: 'icono ${width}x$height',
         );
         final scrollable = find
             .descendant(
@@ -534,6 +688,66 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       tester.view.physicalSize = const Size(640, 1440); // 320 x 720
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final scaledScrollable = find
+          .descendant(
+            of: find.byType(Scaffold),
+            matching: find.byType(Scrollable),
+          )
+          .last;
+      tester.state<ScrollableState>(scaledScrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      final scaledCard = find.byKey(const ValueKey('settings-section-library'));
+      final scaledCardRect = tester.getRect(scaledCard);
+      expect(
+        tester
+            .getRect(find.byKey(const ValueKey('settings-title-library')))
+            .left,
+        closeTo(scaledCardRect.left + 16, 0.5),
+      );
+      expect(
+        tester
+            .getRect(
+              find.descendant(
+                of: scaledCard,
+                matching: find.text('Permiso de audio'),
+              ),
+            )
+            .left,
+        closeTo(scaledCardRect.left + 16, 0.5),
+      );
+      expect(
+        tester
+            .getRect(
+              find
+                  .descendant(
+                    of: find.byKey(const ValueKey('settings-song-count')),
+                    matching: find.byType(Text),
+                  )
+                  .last,
+            )
+            .right,
+        closeTo(
+          tester
+              .getRect(
+                find
+                    .descendant(
+                      of: find.byKey(const ValueKey('settings-permission')),
+                      matching: find.byType(Text),
+                    )
+                    .last,
+              )
+              .right,
+          1,
+        ),
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('settings-rescan')),
+          matching: find.byType(Icon),
+        ),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
       await tester.drag(find.byType(ListView).last, const Offset(0, -600));
       await tester.pumpAndSettle();

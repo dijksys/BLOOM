@@ -50,9 +50,12 @@ class SettingsPage extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 20),
-        const _SectionTitle(
-          key: ValueKey('settings-title-library'),
-          'Biblioteca musical',
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16),
+          child: _SectionTitle(
+            key: ValueKey('settings-title-library'),
+            'Biblioteca musical',
+          ),
         ),
         const SizedBox(height: 8),
         _SettingsSectionCard(
@@ -78,6 +81,7 @@ class SettingsPage extends ConsumerWidget {
               onTap: library.scanning ? null : libraryController.rescan,
             ),
             _SettingsRow(
+              key: const ValueKey('settings-last-updated'),
               label: 'Última actualización',
               value: lastUpdated == null
                   ? 'Nunca'
@@ -86,6 +90,7 @@ class SettingsPage extends ConsumerWidget {
                     ),
             ),
             _SettingsRow(
+              key: const ValueKey('settings-song-count'),
               label: 'Canciones indexadas',
               value: '${overview?.songCount ?? 0}',
               showDivider: false,
@@ -93,9 +98,12 @@ class SettingsPage extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 16),
-        const _SectionTitle(
-          key: ValueKey('settings-title-history'),
-          'Historial',
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16),
+          child: _SectionTitle(
+            key: ValueKey('settings-title-history'),
+            'Historial',
+          ),
         ),
         const SizedBox(height: 8),
         _SettingsSectionCard(
@@ -113,7 +121,13 @@ class SettingsPage extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 16),
-        const _SectionTitle(key: ValueKey('settings-title-about'), 'Acerca de'),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16),
+          child: _SectionTitle(
+            key: ValueKey('settings-title-about'),
+            'Acerca de',
+          ),
+        ),
         const SizedBox(height: 8),
         _SettingsSectionCard(
           key: const ValueKey('settings-section-app'),
@@ -229,14 +243,18 @@ class _SettingsSectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(20);
     return Container(
       decoration: BoxDecoration(
         color: BloomColors.subtle,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: radius,
+      ),
+      foregroundDecoration: BoxDecoration(
+        borderRadius: radius,
         border: Border.all(color: BloomColors.border),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: radius,
         child: Material(
           type: MaterialType.transparency,
           child: Padding(
@@ -299,34 +317,50 @@ class _SettingsRow extends StatelessWidget {
               : null,
         ),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(
               flex: 3,
               child: Text(
                 label,
+                textAlign: TextAlign.left,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 14.5,
                   color: BloomColors.textPrimary,
                 ),
               ),
             ),
-            if (value != null) ...[
+            if (value != null || trailing != null) ...[
               const SizedBox(width: 10),
-              Flexible(
-                flex: 2,
-                child: Text(
-                  value!,
-                  textAlign: TextAlign.right,
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 2,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: BloomColors.textSecondary,
+              if (value != null)
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    value!,
+                    textAlign: TextAlign.right,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 2,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: BloomColors.textSecondary,
+                    ),
+                  ),
+                )
+              else
+                Expanded(
+                  flex: 2,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: trailing!,
                   ),
                 ),
-              ),
+              if (value != null && trailing != null) ...[
+                const SizedBox(width: 8),
+                trailing!,
+              ],
             ],
-            if (trailing != null) ...[const SizedBox(width: 8), trailing!],
           ],
         ),
       ),
