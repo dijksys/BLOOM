@@ -44,6 +44,11 @@ kotlin {
     }
 }
 
+dependencies {
+    // Misma versión que usa audio_service para compartir su MediaSession.
+    implementation("androidx.media:media:1.7.0")
+}
+
 flutter {
     source = "../.."
 }

@@ -19,7 +19,9 @@ import 'package:just_audio/just_audio.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../platform/android/audio_library/device_audio_library.dart';
+import '../../../platform/android/widgets/player_widget_publisher.dart';
 import '../../settings/domain/preferences_repository.dart';
+import '../domain/audio_format_info.dart';
 import '../domain/playback_state.dart';
 import '../domain/playback_stats_recorder.dart';
 import '../domain/playback_tracker.dart';
@@ -59,6 +61,7 @@ class BloomAudioHandler extends BaseAudioHandler
     PlaybackTrackerConfig trackerConfig = const PlaybackTrackerConfig(),
     Random? random,
     int? androidSdkInt,
+    PlayerWidgetPublisher? widgetPublisher,
   }) : _player = player,
        _preferences = preferences,
        _stats = stats,
@@ -66,7 +69,8 @@ class BloomAudioHandler extends BaseAudioHandler
        _artwork = artworkProvider,
        _trackerConfig = trackerConfig,
        _random = random ?? Random(),
-       _androidSdkInt = androidSdkInt {
+       _androidSdkInt = androidSdkInt,
+       _widgetPublisher = widgetPublisher ?? const NoopPlayerWidgetPublisher() {
     _bindPlayer();
   }
 
@@ -78,6 +82,10 @@ class BloomAudioHandler extends BaseAudioHandler
   final PlaybackTrackerConfig _trackerConfig;
   final Random _random;
   final int? _androidSdkInt;
+  final PlayerWidgetPublisher _widgetPublisher;
+  String? _lastWidgetSignature;
+  PlayerWidgetSnapshot? _queuedWidgetSnapshot;
+  bool _publishingWidget = false;
 
   final StreamController<PlaybackState> _stateController =
       StreamController<PlaybackState>.broadcast();
@@ -579,8 +587,71 @@ class BloomAudioHandler extends BaseAudioHandler
       errorMessage: _errorMessage,
     );
     _state = next;
+    _publishWidgetState();
     if (!_stateController.isClosed) _stateController.add(next);
     _publishServiceState(next);
+  }
+
+  /// Publica una instantánea ligera para el widget nativo solo cuando cambian
+  /// los datos relevantes (nunca en cada tick de posición). Las publicaciones
+  /// se serializan y se conserva solo la última pendiente para evitar carreras
+  /// entre la pista y la carga asíncrona de su portada.
+  void _publishWidgetState() {
+    final track = _state.currentTrack;
+    final hasArt = track != null && _currentArtSongId == track.songId;
+    final artUri = hasArt ? _currentArtUri : null;
+    final artworkPath = artUri != null && artUri.scheme == 'file'
+        ? artUri.toFilePath()
+        : null;
+    final technical = track == null
+        ? ''
+        : AudioFormatInfo.describe(
+                mimeType: track.mimeType,
+                codec: track.codec,
+                fileName: track.fileName,
+                bitrateBps: track.bitrateBps,
+                sampleRateHz: track.sampleRateHz,
+                bitDepth: track.bitDepth,
+              ) ??
+              '';
+    final snapshot = track == null
+        ? PlayerWidgetSnapshot.empty
+        : PlayerWidgetSnapshot(
+            hasTrack: true,
+            songId: track.songId,
+            title: track.title,
+            artist: track.artist,
+            isPlaying: _state.playing,
+            artworkPath: artworkPath,
+            durationMs: _state.duration.inMilliseconds,
+            technicalInfo: technical,
+          );
+    final signature = snapshot.signature;
+    if (signature == _lastWidgetSignature ||
+        signature == _queuedWidgetSnapshot?.signature) {
+      return;
+    }
+    _queuedWidgetSnapshot = snapshot;
+    if (!_publishingWidget) unawaited(_drainWidgetPublications());
+  }
+
+  Future<void> _drainWidgetPublications() async {
+    _publishingWidget = true;
+    try {
+      while (_queuedWidgetSnapshot != null) {
+        final snapshot = _queuedWidgetSnapshot!;
+        _queuedWidgetSnapshot = null;
+        if (snapshot.signature == _lastWidgetSignature) continue;
+        try {
+          await _widgetPublisher.publish(snapshot);
+        } catch (_) {
+          // Un fallo del Home Widget nunca debe interrumpir la reproducción.
+        }
+        _lastWidgetSignature = snapshot.signature;
+      }
+    } finally {
+      _publishingWidget = false;
+    }
   }
 
   void _publishQueue() {
@@ -825,6 +896,7 @@ class BloomAudioHandler extends BaseAudioHandler
     if (_state.currentTrack?.songId != track.songId) return;
     _currentArtSongId = track.songId;
     _currentArtUri = path == null ? null : Uri.file(path);
+    _publishWidgetState();
     _publishServiceState(_state);
   }
 

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="bloom_widget_padding">8dp</dimen>
+    <dimen name="bloom_widget_artwork_size">44dp</dimen>
+    <dimen name="bloom_widget_button_width">40dp</dimen>
+    <dimen name="bloom_widget_radius">28dp</dimen>
+    <dimen name="bloom_overlay_card_width">280dp</dimen>
+    <dimen name="bloom_overlay_padding">20dp</dimen>
+    <dimen name="bloom_overlay_artwork_size">184dp</dimen>
+</resources>

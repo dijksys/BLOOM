@@ -200,6 +200,24 @@ pista ya no está disponible, no se restaura).
   el sistema mata el proceso, la reproducción se detiene; eso está fuera del
   control de la app.
 
+### Home Widget y reproductor flotante: misma MediaSession
+
+- El widget nativo 2 × 1 y `BloomPlayerOverlayActivity` no crean un segundo
+  `AudioPlayer`, una segunda cola ni una nueva `MediaSession`. Se conectan a
+  `com.ryanheise.audioservice.AudioService` con
+  `MediaBrowserCompat`/`MediaControllerCompat`.
+- Play/Pausa y Siguiente del widget llaman a `transportControls.play()/pause()`
+  o `skipToNext()`; esas órdenes llegan al mismo `BloomAudioHandler` que
+  gestiona repetición, aleatorio, índices, fin de cola y estadísticas.
+- El widget recibe de Flutter una instantánea ligera mediante `home_widget`
+  (`bloom_*` en `HomeWidgetPreferences`) que solo incluye identidad, estado,
+  portada, duración y texto técnico; no se publica en cada tick de posición.
+- El overlay lee metadata/PlaybackState en tiempo real y usa la misma sesión
+  para el progreso y `seekTo`; cerrar el overlay no pausa, no modifica la cola
+  y no destruye la sesión.
+- La notificación, el widget, el overlay y Flutter siguen reflejando el mismo
+  estado; no existe un motor de audio paralelo.
+
 ## 11. Verificación física (Moto G34 5G, Android 15 / API 35)
 
 Comprobado en el dispositivo con audio real:
@@ -218,6 +236,12 @@ Comprobado en el dispositivo con audio real:
   y la posición avanza.
 - Notificación con portada embebida, título y artista actualizados.
 - Al finalizar la cola sin repetición, estado en pausa y botón de reproducir.
+
+- Widget 2 × 1 nativo: portada, título, artista, Play/Pausa y Siguiente;
+  controles y sincronización con la misma sesión incluso con `MainActivity`
+  retirada de Recientes.
+- Overlay flotante: apertura sobre el launcher, progreso/tiempo real, seek,
+  calidad técnica, cierre sin detener la reproducción.
 
 No verificado físicamente: desconexión de auriculares/Bluetooth y controles en
 una pantalla de bloqueo con PIN (el dispositivo no tiene bloqueo configurado).

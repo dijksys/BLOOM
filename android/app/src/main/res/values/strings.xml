@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bloom_widget_label">BLOOM Player</string>
+    <string name="bloom_widget_description">Reproductor compacto de BLOOM</string>
+    <string name="bloom_widget_empty_title">BLOOM</string>
+    <string name="bloom_widget_empty_subtitle">Tu música local</string>
+    <string name="bloom_widget_play">Reproducir</string>
+    <string name="bloom_widget_pause">Pausar</string>
+    <string name="bloom_widget_next">Siguiente</string>
+    <string name="bloom_overlay_close">Cerrar reproductor</string>
+    <string name="bloom_overlay_header">REPRODUCIENDO</string>
+</resources>

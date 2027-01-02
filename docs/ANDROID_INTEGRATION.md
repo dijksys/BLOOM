@@ -202,5 +202,88 @@ Ver [`AUDIO_PLAYBACK.md`](AUDIO_PLAYBACK.md). Resumen Android:
 | `MediaStoreScanner.kt` | `MediaStore.Audio` solo es accesible desde Android; Dart no ofrece API equivalente para `content://`. |
 | `TechnicalMetadataReader.kt` | `MediaExtractor`/`MediaMetadataRetriever` y cabeceras FLAC/WAV no están disponibles en Dart puro para `content://`. |
 | `AlbumArtCache.kt` | Extraer la portada embebida requiere `MediaMetadataRetriever`. |
+| `BloomPlayerWidgetProvider.kt` | Render nativo del widget 2 × 1 con `RemoteViews`; lee la instantánea publicada y construye `PendingIntent` únicos. |
+| `BloomPlayerWidgetActionReceiver.kt` | Ejecuta Play/Pausa y Siguiente con `goAsync()` contra la MediaSession real. |
+| `BloomMediaSessionClient.kt` | Conexión `MediaBrowserCompat`/`MediaControllerCompat` a `com.ryanheise.audioservice.AudioService`; no crea otra sesión. |
+| `BloomPlayerOverlayActivity.kt` | Reproductor flotante translúcido nativo sobre el launcher, sin engine Flutter adicional ni `SYSTEM_ALERT_WINDOW`. |
+| `BloomWidgetBitmapLoader.kt` | Carga, reduce y cachea portadas para 48 dp/184 dp sin decodificar imágenes gigantes. |
+
+## 10. Android Home Widget 2 × 1 y reproductor flotante
+
+### Componentes
+
+- `BloomPlayerWidgetProvider` (`AppWidgetProvider`): declarado en el manifiesto
+  con `APPWIDGET_UPDATE` y `@xml/bloom_player_widget_info`. Configuración:
+  `targetCellWidth=2`, `targetCellHeight=1`, `minWidth=180dp`,
+  `minHeight=72dp`, `updatePeriodMillis=0`, `widgetCategory=home_screen`,
+  layout inicial y preview. Construye `RemoteViews` con
+  `layout/bloom_player_widget.xml`: superficie horizontal blanca, borde
+  `#EEEEEE`, radio 28 dp, portada 44 dp, título/artista y columna derecha con
+  Play/Pausa y Siguiente.
+- `BloomPlayerWidgetActionReceiver`: recibe acciones explícitas
+  `com.bloom.bloom.widget.ACTION_PLAY_PAUSE` y `ACTION_NEXT` desde los
+  `PendingIntent` del widget (request codes únicos, `FLAG_UPDATE_CURRENT` y
+  `FLAG_IMMUTABLE`). Usa `goAsync()`, conecta con `BloomMediaSessionClient`,
+  ejecuta `transportControls.pause()/play()/skipToNext()` según el estado real
+  de la sesión y sincroniza la instantánea/actualiza el widget antes de cerrar
+  la conexión.
+- `BloomMediaSessionClient`: `MediaBrowserCompat` contra el componente
+  `com.ryanheise.audioservice.AudioService`, obtiene `sessionToken`, crea
+  `MediaControllerCompat`, registra callback de metadata/PlaybackState y
+  desconecta/desregistra al terminar. Reutiliza las clases
+  `android.support.v4.media` que expone `androidx.media:media:1.7.0`, la misma
+  versión que usa `audio_service`; no se añadió Media3 ni otra sesión.
+- `BloomPlayerOverlayActivity`: Activity nativa translúcida (`BloomOverlayTheme`,
+  `windowIsTranslucent`, fondo transparente, sin ActionBar, `exported=false`,
+  `launchMode=singleTop`, `excludeFromRecents=true`). Se abre con `PendingIntent`
+  explícito desde la superficie del widget; nunca inicia `MainActivity` ni
+  `FullPlayerPage` ni crea otro `FlutterEngine`. La tarjeta se centra sobre el
+  escritorio con atenuación ~5 %, escala inicial 0.94 y opacidad 0 animadas a
+  1.0/1.0 en 250 ms (`DecelerateInterpolator`); el cierre (chevron, atrás o
+  toque fuera) invierte la animación en 200 ms y llama a `finish()` sin pausar
+  la reproducción.
+- `BloomWidgetBitmapLoader`: decodifica la ruta de portada con `inSampleSize`,
+  escala al tamaño destino y cachea en `LruCache` (16). Si no hay portada usa
+  `drawable-nodpi/bloom_widget_cover_placeholder.png`, copia nativa de
+  `assets/images/cover_placeholder.png`.
+
+### Datos compartidos y HomeWidget
+
+`home_widget` 0.11.0 actúa como puente; las claves se guardan localmente en
+`SharedPreferences` `HomeWidgetPreferences`:
+
+`bloom_has_track`, `bloom_track_id`, `bloom_track_title`,
+`bloom_track_artist`, `bloom_is_playing`, `bloom_artwork_path`,
+`bloom_duration_ms`, `bloom_technical_info`.
+
+`HomeWidgetPlayerWidgetPublisher` (en
+`lib/platform/android/widgets/bloom_player_widget_sync.dart`) serializa la
+instantánea, evita republicaciones con la misma firma (la posición no forma
+parte de la firma) y llama a `HomeWidget.updateWidget` para
+`BloomPlayerWidgetProvider`. `BloomAudioHandler` publica en `_emitState` y al
+terminar `_loadArtworkFor`; las publicaciones se encolan/serializan y solo se
+conserva la última pendiente. Un fallo del widget se captura y nunca detiene la
+reproducción. El plugin `HomeWidgetPlugin` queda registrado por
+`GeneratedPluginRegistrant` en el engine compartido de `audio_service`; se
+verificó la actualización con la tarea de `MainActivity` retirada de Recientes.
+
+### Ciclo de vida y estados
+
+- Primera instalación / widget añadido: `onUpdate` construye el estado vacío
+  (`BLOOM`, `Tu música local`, controles atenuados) sin nombres inventados.
+- Pista pausada/reproduciéndose: conserva portada, título y artista; el icono
+  Play/Pausa cambia con el estado real de `MediaSession`.
+- Cambio de pista/portada/calidad: Flutter actualiza la instantánea y el
+  proveedor reconstruye las `RemoteViews`.
+- Cierre de app desde Recientes: el servicio de audio mantiene la sesión y el
+  widget/overlay siguen recibiendo cambios; un `force-stop` del usuario o del
+  sistema detiene el servicio (el widget muestra la última instantánea y los
+  botones no pueden arrancar la sesión).
+- El overlay pausa el ticker de progreso en `onStop`, lo reanuda en `onStart` y
+  libera callback/Handler en `onDestroy`; estima la posición con
+  `PlaybackStateCompat.position`, `lastPositionUpdateTime` y `speed` cada
+  750 ms mientras está visible, sin tocar SQLite.
+- Al arrastrar el `SeekBar` se muestra el progreso provisional y solo al soltar
+  se ejecuta `transportControls.seekTo(positionMs)`.
 
 No se añadieron otras dependencias nativas (ni Go, ni Rust, ni FFI).

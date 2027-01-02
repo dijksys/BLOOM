@@ -62,6 +62,7 @@ reproducción en segundo plano.
 | **Reproductor compacto** | Píldora de 64 dp encima de la navegación, con portada, título, artista, pausa/play y siguiente; tocarla abre el reproductor completo; se oculta si no hay pista seleccionada. |
 | **Navegación** | Overlay flotante transparente sobre el contenido con dos píldoras independientes: Inicio / Música / Playlists / Buscar y Ajustes, sin etiquetas de texto, con estado seleccionado discreto (icono negro + punto), superficie blanca translúcida con desenfoque sutil individual y sombra discreta. El contenido se desplaza por detrás y las listas reservan espacio inferior para que la última fila quede visible. |
 | **Segundo plano** | Servicio en primer plano de tipo `mediaPlayback` vía `audio_service`, notificación multimedia con portada, título, artista, progreso y cinco controles (anterior, aleatorio, reproducir/pausar, repetición, siguiente) sincronizados con la app; selector de salida nativo de Android; reproducción con pantalla apagada, en otras apps y tras retirar BLOOM de recientes. |
+| **Widget Android** | **BLOOM Player**, widget nativo 2 × 1 con portada, título, artista, reproducir/pausar y siguiente; superficie blanca y horizontal; al pulsar la superficie abre un reproductor flotante translúcido sobre el escritorio con portada, información, progreso interactivo y calidad técnica. Usa la misma sesión multimedia que la app. |
 
 ---
 
@@ -235,6 +236,14 @@ docs/                      ARCHITECTURE, DATABASE, AUDIO_PLAYBACK,
 
 Detalle completo en [`docs/ANDROID_INTEGRATION.md`](docs/ANDROID_INTEGRATION.md).
 
+### Android Home Widget
+
+- **Añadir al escritorio:** mantener pulsado el escritorio → **Widgets** → **BLOOM** → **BLOOM Player** (2 × 1) → arrastrar a la pantalla de inicio.
+- **Contenido:** portada real de la pista (o el placeholder de BLOOM), título, artista y dos controles apilados a la derecha: reproducir/pausar y siguiente. En pausa conserva portada, título y artista; sin reproducción muestra **BLOOM / Tu música local** con los controles atenuados.
+- **Interacción:** pulsar cualquier zona fuera de los botones abre **BLOOM Floating Player**, una Activity translúcida nativa sobre el escritorio con chevron de cierre, portada, título, artista, barra de progreso con tiempos, información técnica y cierre con botón atrás o toque exterior. Cerrar el overlay no pausa la reproducción.
+- **Sincronización:** el widget y el overlay consultan la única `MediaSession` de `audio_service` mediante `MediaBrowserCompat`/`MediaControllerCompat`; los botones ejecutan `transportControls` sobre `BloomAudioHandler`, sin un segundo reproductor ni cola. Flutter publica una instantánea ligera mediante `home_widget` (título, artista, estado, ruta de portada, duración y texto técnico) solo cuando cambian datos relevantes.
+- **Limitaciones conocidas:** el launcher del Moto G34 asigna al 2 × 1 un ancho aproximado de 162 dp, por lo que títulos/artistas largos se truncan con ellipsis; si Android fuerza la detención del paquete, el widget conserva la última instantánea y los botones no pueden iniciar la sesión; no se usa `SYSTEM_ALERT_WINDOW` ni un servicio adicional; el overlay no es un Hero geométrico desde el widget (animación nativa de escala/opacidad).
+
 ### Permisos y biblioteca local
 
 1. Al abrir BLOOM se comprueba el permiso de audio; si no está concedido se
@@ -366,7 +375,7 @@ flutter analyze --fatal-infos
 flutter test --coverage
 ```
 
-La suite cubre tres niveles (149 pruebas automatizadas):
+La suite cubre tres niveles (156 pruebas automatizadas):
 
 - **Unitarias:** popularidad y límites, umbral de reproducción válida (una vez
   por sesión, canciones cortas, configurable), formatos técnicos sin valores
@@ -437,6 +446,13 @@ y se comprueba su ejecución tras cada push a `main`.
 - **GitHub Actions:** el workflow se valida y ejecuta en local; cualquier
   ejecución remota depende de que GitHub Actions esté habilitado en el
   repositorio.
+- **Widget Android / overlay:** el widget nativo está orientado a Android 7.0+
+  (API 24+); el launcher del Moto G34 asigna al 2 × 1 aproximadamente
+  162 × 77 dp, por lo que textos extensos se truncan. El reproductor flotante
+  es una Activity translúcida (no un overlay de sistema ni un Hero geométrico
+  desde las coordenadas del widget). Si el sistema o el usuario fuerza la
+  detención del paquete, el widget conserva la última instantánea y sus
+  controles no pueden iniciar la sesión.
 - Los archivos de prueba usados en el dispositivo (audio de ejemplo) no forman
   parte del repositorio.
 

@@ -8,6 +8,7 @@ import '../features/player/data/drift_playback_stats_recorder.dart';
 import '../features/player/domain/playback_stats_recorder.dart';
 import '../features/settings/domain/preferences_repository.dart';
 import '../platform/android/audio_library/device_audio_library.dart';
+import '../platform/android/widgets/bloom_player_widget_sync.dart';
 
 /// Inicializa el servicio de reproducción en segundo plano (audio_service)
 /// y devuelve el único handler/controlador de BLOOM.
@@ -26,6 +27,7 @@ Future<BloomAudioHandler> initializeAudioPlayback({
     trackLoader: RepositoryPlaybackTrackLoader(songs),
     artworkProvider: artworkProvider,
     androidSdkInt: androidSdkInt,
+    widgetPublisher: HomeWidgetPlayerWidgetPublisher(),
   );
 
   return AudioService.init<BloomAudioHandler>(

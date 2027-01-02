@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/bloom_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:padding="@dimen/bloom_widget_padding"
+    android:background="@drawable/bg_bloom_widget_pill"
+    android:elevation="2dp">
+
+    <ImageView
+        android:id="@+id/bloom_widget_artwork"
+        android:layout_width="@dimen/bloom_widget_artwork_size"
+        android:layout_height="@dimen/bloom_widget_artwork_size"
+        android:background="@drawable/bg_bloom_widget_artwork"
+        android:clipToOutline="true"
+        android:scaleType="centerCrop"
+        android:contentDescription="@null"
+        android:src="@drawable/bloom_widget_cover_placeholder" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="8dp"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/bloom_widget_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:textSize="13sp"
+            android:textColor="@color/bloom_widget_text"
+            android:text="@string/bloom_widget_empty_title" />
+
+        <TextView
+            android:id="@+id/bloom_widget_artist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textSize="11sp"
+            android:textColor="@color/bloom_widget_secondary"
+            android:text="@string/bloom_widget_empty_subtitle" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="@dimen/bloom_widget_button_width"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <ImageView
+            android:id="@+id/bloom_widget_play_pause"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:padding="3dp"
+            android:background="@android:color/transparent"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_play"
+            android:contentDescription="@string/bloom_widget_play" />
+
+        <ImageView
+            android:id="@+id/bloom_widget_next"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:padding="3dp"
+            android:background="@android:color/transparent"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_next"
+            android:contentDescription="@string/bloom_widget_next" />
+    </LinearLayout>
+</LinearLayout>

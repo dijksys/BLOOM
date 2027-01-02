@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:bloom/app/app_router.dart';
 import 'package:bloom/app/app_theme.dart';
 import 'package:bloom/features/player/domain/playback_state.dart';
@@ -278,13 +280,16 @@ void main() {
       expect(elapsedRect.left, lessThan(40));
       expect(durationRect.right, greaterThan(320));
 
-      // Controles inmediatamente debajo de la información técnica, sin Spacer.
+      // La técnica queda inmediatamente debajo de la fila de tiempos y por
+      // encima de los controles, sin separarse del bloque de progreso.
+      final timesBottom = math.max(elapsedRect.bottom, durationRect.bottom);
+      final technicalGap = technicalRect.top - timesBottom;
+      expect(technicalGap, greaterThanOrEqualTo(8));
+      expect(technicalGap, lessThanOrEqualTo(12));
       final controlsFinder = find.byKey(const ValueKey('player-controls'));
       expect(controlsFinder, findsOneWidget);
       final controlsRect = tester.getRect(controlsFinder);
-      final gap = controlsRect.top - technicalRect.bottom;
-      expect(gap, greaterThanOrEqualTo(12));
-      expect(gap, lessThanOrEqualTo(28));
+      expect(controlsRect.top, greaterThan(technicalRect.bottom));
       expect(controlsRect.bottom, lessThan(760));
 
       // Orden de controles: repetir, anterior, play/pausa, siguiente, aleatorio.
@@ -309,6 +314,73 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('player-play-pause')));
       await tester.pump();
       expect(harness.playback.state.playing, isFalse);
+    },
+  );
+
+  testWidgets(
+    'información técnica bajo los tiempos en 320x720, 360x800 y 393x852',
+    (tester) async {
+      final harness = await pumpBloom(
+        tester,
+        songs: sampleScannedSongs(count: 2),
+      );
+      final songs = await harness.db.songsDao.getAvailableSongs();
+      await tester.tap(find.byKey(const ValueKey('nav-music')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('music-song-${songs.first.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('mini-player')));
+      await tester.pumpAndSettle();
+
+      for (final (width, height) in [
+        (320.0, 720.0),
+        (360.0, 800.0),
+        (393.0, 852.0),
+      ]) {
+        tester.view.physicalSize = Size(width * 2, height * 2);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '${width}x$height');
+
+        final cardRect = tester.getRect(
+          find.byKey(const ValueKey('player-card')),
+        );
+        final elapsedRect = tester.getRect(
+          find.byKey(const ValueKey('player-elapsed')),
+        );
+        final durationRect = tester.getRect(
+          find.byKey(const ValueKey('player-duration')),
+        );
+        final technicalRect = tester.getRect(
+          find.byKey(const ValueKey('player-technical')),
+        );
+        final controlsRect = tester.getRect(
+          find.byKey(const ValueKey('player-controls')),
+        );
+        final timesBottom = math.max(elapsedRect.bottom, durationRect.bottom);
+        expect(
+          technicalRect.top - timesBottom,
+          inInclusiveRange(8, 12),
+          reason: 'separación técnica ${width}x$height',
+        );
+        expect(
+          technicalRect.center.dx,
+          closeTo(cardRect.center.dx, 0.5),
+          reason: 'centro ${width}x$height',
+        );
+        expect(
+          technicalRect.bottom,
+          lessThan(controlsRect.top),
+          reason: 'técnica sobre controles ${width}x$height',
+        );
+        expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('player-technical')))
+              .textAlign,
+          TextAlign.center,
+        );
+        expect(controlsRect.bottom, lessThanOrEqualTo(cardRect.bottom));
+        expect(tester.takeException(), isNull, reason: '${width}x$height');
+      }
     },
   );
 

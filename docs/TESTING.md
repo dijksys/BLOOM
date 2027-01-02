@@ -19,7 +19,7 @@ Resultado local con Flutter 3.50.4 / Dart 3.14.4:
 - `dart format --output=none --set-exit-if-changed .` → 0 archivos sin formatear.
 - `flutter analyze --fatal-infos` → **No issues found**.
 - `dart run tool/verify_brand_assets.dart` → **Identidad gráfica válida**.
-- `flutter test --coverage` → **149 pruebas, todas correctas** (cobertura de
+- `flutter test --coverage` → **156 pruebas, todas correctas** (cobertura de
   líneas de `lcov.info`: ~54,3 %; incluye código generado y widgets no
   ejercitados en pruebas).
 - `flutter build apk --debug` → APK generada correctamente.
@@ -154,6 +154,18 @@ estados), en una superficie de 360×800 lógicos (Moto G34).
   repetición y el aleatorio se siguen probando en el reproductor completo.
 - **Teclado**: con `viewInsets` simulando teclado se oculta la barra inferior,
   no hay desbordamientos y al cerrarlo vuelve la navegación.
+- **Reproductor completo / técnica**: `PlayerProgressSection` agrupa slider,
+  tiempos e información técnica; la técnica queda 8–12 dp bajo la fila de
+  tiempos, centrada, por encima de los controles y sin desplazarse al fondo en
+  320×720, 360×800 y 393×852.
+- **Widget Android / sincronización**: `player_widget_publisher_test.dart`
+  verifica las ocho claves `bloom_*`, deduplicación por firma, estado vacío,
+  error del publisher que no interrumpe la reproducción y cambios no visuales
+  sin actualizaciones duplicadas; `android_widget_config_test.dart` valida
+  manifiesto, `AppWidgetProvider`, `targetCellWidth=2`/`targetCellHeight=1`,
+  `updatePeriodMillis=0`, layout horizontal, IDs de RemoteViews, overlay sin
+  controles redundantes, tema translúcido, `home_widget: ^0.11.0`, ausencia de
+  `SYSTEM_ALERT_WINDOW` y presencia de los archivos Kotlin/placeholder.
 
 ### 2.4 Marca y recursos Android (`test/brand/`)
 
@@ -545,3 +557,47 @@ reproducción de `Raindance (feat. Tems)`.
   tarjeta **Acerca de** (logo, BLOOM, versión y descripción) queda
   completamente visible por encima del mini reproductor y de las píldoras.
   No se modificaron preferencias ni datos durante la prueba.
+
+
+### 3.12 Verificación física de la sexta iteración (PlayerCard + Home Widget + overlay)
+
+Realizada sobre el Moto G34 5G (Android 15 / API 35, conexión
+`10.49.108.62:39417`) con `adb install -r` sin `pm clear` ni desinstalación. El
+dispositivo tenía en ese momento 21 canciones y 0 playlists; no se borraron
+datos locales.
+
+- **Selector de widgets:** al mantener pulsado el escritorio → Widgets, BLOOM
+  aparece con «1 widget»; al expandir muestra **BLOOM Player**, etiqueta
+  **2 × 1**, descripción «Reproductor compacto de BLOOM» y preview con el
+  layout real (BLOOM / Tu música local). El widget se añadió a la pantalla de
+  inicio.
+- **Widget 2 × 1 físico:** superficie blanca horizontal con radio, borde tenue,
+  portada real (y placeholder cuando no hay arte), título/artista truncados con
+  ellipsis y botones Play/Pausa y Siguiente apilados a la derecha. El launcher
+  le asignó aproximadamente 162 × 77 dp; el layout se adaptó con portada 44 dp y
+  columna de botones de 40 dp.
+- **Controles:** Play/Pausa cambió el estado real de `MediaSession`
+  (`PAUSED ↔ PLAYING`) y el icono del widget; Siguiente cambió pista, portada,
+  título y artista (también con `MainActivity` retirada de Recientes). La
+  notificación mostró la misma pista/estado y su botón Siguiente actualizó el
+  widget.
+- **Segundo plano / Recientes:** con BLOOM reproduciendo se retiró su tarjeta
+  de Recientes (sin tarea de `MainActivity`); el proceso y la sesión siguieron
+  activos, la posición avanzó y el widget recibió el cambio de pista desde la
+  notificación y desde su propio botón Siguiente. Con pantalla bloqueada
+  (`KEYCODE_POWER`, `mWakefulness=Asleep`) la sesión siguió `PLAYING` y la
+  posición avanzó; se reactivó la pantalla.
+- **Overlay flotante:** al pulsar la superficie del widget se abrió
+  `BloomPlayerOverlayActivity` sobre el launcher (fondo/iconos visibles,
+  atenuación ligera, tarjeta central). Mostró chevron, «REPRODUCIENDO»,
+  portada, título, artista, SeekBar, tiempos, duración total y calidad técnica
+  (`MP3 · 320 kbps` / `FLAC · 44.1 kHz · 16-bit`). Arrastrar la barra ejecutó
+  `seekTo` (posición de sesión cambió de 161,8 s a 78,5 s); durante reproducción
+  el tiempo visible avanzó de 1:27 a 1:30 en ~2 s. Un cambio de pista externo
+  actualizó portada, título, artista y calidad en caliente (`bloom_muestra`).
+  El cierre con chevron, botón atrás y toque fuera cerró el overlay sin pausar
+  ni cortar la reproducción. También se abrió correctamente con `MainActivity`
+  retirada de Recientes.
+- **Estado vacío del widget:** se observó el estado sin pista (BLOOM / Tu
+  música local, controles atenuados) al no estar aún disponible la instantánea.
+  El estado vacío del overlay no se validó visualmente en el dispositivo.

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="180dp"
+    android:minHeight="72dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:description="@string/bloom_widget_description"
+    android:initialLayout="@layout/bloom_player_widget"
+    android:previewLayout="@layout/bloom_player_widget"
+    android:previewImage="@drawable/bg_bloom_widget_pill"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen"
+    android:resizeMode="horizontal" />
